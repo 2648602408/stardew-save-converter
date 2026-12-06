@@ -1,0 +1,16 @@
+[Unit]
+Description=Stardew Save Converter - static download server (port 8080)
+After=network.target
+
+[Service]
+Type=forking
+PIDFile=/opt/stardew-dl/nginx.pid
+ExecStartPre=/bin/mkdir -p /opt/stardew-dl/logs /opt/stardew-dl/tmp
+ExecStart=/www/server/nginx/sbin/nginx -c /opt/stardew-dl/nginx.conf -p /opt/stardew-dl/
+ExecReload=/www/server/nginx/sbin/nginx -c /opt/stardew-dl/nginx.conf -p /opt/stardew-dl/ -s reload
+ExecStop=/www/server/nginx/sbin/nginx -c /opt/stardew-dl/nginx.conf -p /opt/stardew-dl/ -s quit
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
