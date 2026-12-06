@@ -22,14 +22,16 @@ if (-not (Test-Path $csc)) {
     exit 1
 }
 
+$srcDir = Join-Path $root 'src'
+$libDir = Join-Path $root 'lib'
 $sources = @(
-    (Join-Path $root 'StardewSaveTransfer.cs'),
-    (Join-Path $root 'Mods.cs'),
-    (Join-Path $root 'Ai.cs'),
-    (Join-Path $root 'Browser.cs'),
-    (Join-Path $root 'Pages.cs'),
-    (Join-Path $root 'Logo.cs'),
-    (Join-Path $root 'Splash.cs')
+    (Join-Path $srcDir 'StardewSaveTransfer.cs'),
+    (Join-Path $srcDir 'Mods.cs'),
+    (Join-Path $srcDir 'Ai.cs'),
+    (Join-Path $srcDir 'Browser.cs'),
+    (Join-Path $srcDir 'Pages.cs'),
+    (Join-Path $srcDir 'Logo.cs'),
+    (Join-Path $srcDir 'Splash.cs')
 )
 foreach ($s in $sources) {
     if (-not (Test-Path $s)) {
@@ -39,8 +41,8 @@ foreach ($s in $sources) {
 }
 
 # WebView2 托管 DLL：内嵌浏览器用。缺了就不编译 Browser.cs 里的窗口会失败
-$wvCore = Join-Path $root 'Microsoft.Web.WebView2.Core.dll'
-$wvForms = Join-Path $root 'Microsoft.Web.WebView2.WinForms.dll'
+$wvCore = Join-Path $libDir 'Microsoft.Web.WebView2.Core.dll'
+$wvForms = Join-Path $libDir 'Microsoft.Web.WebView2.WinForms.dll'
 if (-not (Test-Path $wvCore) -or -not (Test-Path $wvForms)) {
     Write-Host '缺少 WebView2 DLL（Microsoft.Web.WebView2.Core.dll / .WinForms.dll）' -ForegroundColor Red
     Write-Host '内嵌浏览器需要这三个文件与 exe 放在同一目录：' -ForegroundColor Yellow
@@ -49,7 +51,7 @@ if (-not (Test-Path $wvCore) -or -not (Test-Path $wvForms)) {
     Write-Host '  WebView2Loader.dll' -ForegroundColor Yellow
     exit 1
 }
-$icon = Join-Path $root 'app.ico'
+$icon = Join-Path $srcDir 'app.ico'
 if (-not (Test-Path $icon)) {
     Write-Host "找不到图标：$icon" -ForegroundColor Red
     exit 1
@@ -117,7 +119,7 @@ namespace StardewSaveTransfer
 
 Write-Host ("[{0}] 编译 {1} ..." -f (Get-Date -Format 'HH:mm:ss'), $fullHash) -ForegroundColor Yellow
 
-$manifest = Join-Path $root 'app.manifest'
+$manifest = Join-Path $srcDir 'app.manifest'
 $cscArgs = @(
     '/nologo', '/target:winexe', '/optimize+',
     "/out:$outExe",
@@ -142,7 +144,7 @@ if ($code -ne 0) {
 try {
     Copy-Item -Path $outExe -Destination $exePath -Force
     # 高 DPI 配置必须跟 exe 同名同目录，否则 WinForms 不启用缩放
-    $cfg = Join-Path $root 'app.config'
+    $cfg = Join-Path $srcDir 'app.config'
     if (Test-Path $cfg) {
         Copy-Item -Path $cfg -Destination ($exePath + '.config') -Force
     }
@@ -154,7 +156,7 @@ try {
     # 保留产物：否则白编译一次，用户还得再来一遍
     Write-Host ('  新 exe 已保留：' + $outExe) -ForegroundColor Yellow
     # 一并保留配置文件，避免手动覆盖时漏掉导致高 DPI 失效
-    $cfg = Join-Path $root 'app.config'
+    $cfg = Join-Path $srcDir 'app.config'
     if (Test-Path $cfg) {
         Copy-Item -Path $cfg -Destination ($outExe + '.config') -Force
         Write-Host ('  配置文件：' + $outExe + '.config（覆盖 exe 时一起复制成 星露谷存档转换器.exe.config）') -ForegroundColor Yellow

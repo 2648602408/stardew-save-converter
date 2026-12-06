@@ -61,7 +61,7 @@
 
 ## 重新编译
 
-改完 `StardewSaveTransfer.cs` 后，双击 `build.bat`：
+改完 `src/StardewSaveTransfer.cs` 后，双击 `build.bat`：
 
 - 用系统自带的 .NET Framework 编译器（`%WINDIR%\Microsoft.NET\Framework64\v4.0.30319\csc.exe`）编译。
 - 先把现有 exe 备份成 `星露谷存档转换器.exe.bak`，编译成功才替换，失败不会动原 exe。
@@ -69,7 +69,7 @@
 
 ## 开发模式（改完代码自动编译）
 
-改完 `StardewSaveTransfer.cs` / `Mods.cs` / `Ai.cs` 后，不需要再手动双击 `build.bat`：
+改完 `src/StardewSaveTransfer.cs` / `src/Mods.cs` / `src/Ai.cs` 后，不需要再手动双击 `build.bat`：
 
 - 双击 `dev.bat`：进入监视模式。保存任意 `.cs` 后约 1 秒内自动编译、替换 exe 并重启程序。
 - `dev.bat -Once`：只编译一次，不监视。
@@ -392,12 +392,17 @@ v3.20 只修了两个列表和帮工卡，这轮把**所有自绘控件的绘制
 ## 文件
 
 - `星露谷存档转换器.exe`：主程序（单文件，无依赖，v3.7）
-- `StardewSaveTransfer.cs`：主源码（界面 + 存档转换）
-- `Mods.cs`：MOD 管理
-- `Ai.cs`：AI 翻译 / AI 找 mod
+- `src/StardewSaveTransfer.cs`：主源码（界面 + 存档转换）
+- `src/Mods.cs`：MOD 管理
+- `src/Ai.cs`：AI 翻译 / AI 找 mod
+- `src/Browser.cs` / `src/Pages.cs`：内嵌浏览器与页面
+- `src/Logo.cs` / `src/Splash.cs`：图标与启动动画
+- `src/app.ico` / `src/app.manifest` / `src/app.config`：图标、清单、高 DPI 配置
+- `lib/`：WebView2 三个运行库（编译时引用，分发时随包）
 - `build.bat` / `build.ps1`：一键编译（build.ps1 负责编译、备份与版本信息）
 - `dev.bat` / `dev-watch.ps1`：开发模式（保存后自动编译）
-- `app.ico`：程序图标
+- `打包发布.ps1`：编译 + 收拢运行库 + 生成「发布/」里的 zip
+- `tools/`：一次性辅助脚本（关 SmartScreen、测试构建等）
 - `设计参考/`：网页版界面原型（仅视觉参考）
 - `_backup_20261204-2315/`：改造前的源码与 exe 备份
 - `_build/`：编译中间产物（BuildInfo.cs，可删）

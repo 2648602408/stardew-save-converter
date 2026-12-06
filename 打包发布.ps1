@@ -57,14 +57,13 @@ New-Item -ItemType Directory -Force -Path $stage | Out-Null
 Remove-Item (Join-Path $stage '*') -Force -ErrorAction SilentlyContinue
 
 Copy-Item $exe $stage -Force
-foreach ($f in @('星露谷存档转换器.exe.config', 'app.config')) {
-    $p = Join-Path $root $f
-    if (Test-Path $p) { Copy-Item $p (Join-Path $stage '星露谷存档转换器.exe.config') -Force; break }
+foreach ($f in @((Join-Path $root '星露谷存档转换器.exe.config'), (Join-Path $root 'src\app.config'))) {
+    if (Test-Path $f) { Copy-Item $f (Join-Path $stage '星露谷存档转换器.exe.config') -Force; break }
 }
 foreach ($dll in @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll')) {
-    $p = Join-Path $root $dll
+    $p = Join-Path $root ('lib\' + $dll)
     if (Test-Path $p) { Copy-Item $p $stage -Force }
-    else { Write-Host ('缺运行库：' + $dll) -ForegroundColor Red; exit 1 }
+    else { Write-Host ('缺运行库：' + $p) -ForegroundColor Red; exit 1 }
 }
 
 $batPath = Join-Path $stage '先运行我-解除锁定.bat'
