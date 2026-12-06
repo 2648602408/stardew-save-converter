@@ -1,6 +1,8 @@
 # 下载服务（阿里云 ECS）
 
-官网的安装包国内直链走这台机器，不经过 GitHub，也不用挂代理。
+**官网主下载已经不走这台机器了**：国内直连下载现在指向阿里云 OSS 的 https 直链
+（`stardew-dl.oss-cn-hangzhou.aliyuncs.com`），点一下直接下，不用中转页。
+这台 ECS 上的 8080 保留为**兜底入口**：OSS 欠费、被限流或异常时还能从这里拿包。
 
 - 地址：<http://47.97.47.207:8080/>
 - 服务器：阿里云 ECS 华东1（杭州），Ubuntu 24.04，2核2G
@@ -38,7 +40,27 @@ scp 部署/下载页/index.html root@47.97.47.207:/opt/stardew-dl/public/index.h
 ```
 
 页面上有两个必须对齐的地方：下载按钮的文件名、`大小 / SHA-256` 这两行。换包时一处都不能漏。
-「← 返回官网首页」指向 doubao.link 的官网地址，官网若换地址，这里也要同步。
+「← 返回官网首页」指向 <https://2648602408.github.io/>，官网若换地址，这里也要同步。
+
+## 官网发布（GitHub Pages）
+
+官网只有一个线上地址：<https://2648602408.github.io/>，源文件是本仓库的 `官网/index.html`。
+发布 = 把 `官网/index.html`（以及同目录的 `hero-farm.jpg` / `hero-app.png` / `app.ico`）推到
+`2648602408/2648602408.github.io` 仓库的 `main`，GitHub Pages 会自动重建，约 30–60 秒生效。
+
+- 这个 Pages 仓库只需要 4 个文件 + `.nojekyll`，没有构建步骤
+- 曾经发布过的 doubao-html 版本（`app_17kde6t3rfs`）已停用，不再随仓库更新，只作应急备份
+- 推完用 `curl https://2648602408.github.io/` 确认新内容出现，别只看推送成功
+
+## 安装包上传 OSS
+
+官网按钮直接指向 OSS 对象，所以换包时 OSS 那份必须同步，否则用户下到旧版：
+
+1. 阿里云控制台 → 对象存储 OSS → bucket `stardew-dl`（华东1 杭州，公共读）
+2. 「文件管理」→ 上传 `发布\StardewSaveConverter-<日期>.zip`（**是 zip，不是解压后的文件夹**）
+3. 拿到的直链形如 `https://stardew-dl.oss-cn-hangzhou.aliyuncs.com/StardewSaveConverter-<日期>.zip`
+4. 官网 `index.html` 里三处下载链接（导航、首屏、三步上手下方）都换成新地址
+5. 本地核验：`curl -I` 应返回 `200` + `Content-Type: application/zip`，再比对 SHA-256
 
 ## 为什么单独起一个 nginx
 
@@ -56,11 +78,12 @@ nginx -t -c /opt/stardew-dl/nginx.conf -p /opt/stardew-dl/   # 检查配置
 
 ## 发新版时怎么换包
 
-1. 把新 zip 放到 `/opt/stardew-dl/public/`
-2. 改 `latest.json` 里的 `version` / `size` / `sha256` / `download`
-3. 改 `部署/下载页/index.html`（文件名、大小、SHA-256）并上传
-4. 官网 `index.html` 里的下载链接指向新文件名
-5. 宝塔防火墙（ufw）已放行 8080，无需再改
+1. 上传新 zip 到 OSS bucket `stardew-dl`（见上节），拿到 https 直链
+2. 把新 zip 同步放到 `/opt/stardew-dl/public/`（兜底用）
+3. 改 `latest.json` 的 `version` / `size` / `sha256` / `download` / `fallback`，传上去
+4. 改 `部署/下载页/index.html`（文件名、大小、SHA-256）并上传
+5. 改 `官网/index.html` 的三处下载链接和包体大小，推到 Pages 仓库
+6. 宝塔防火墙（ufw）已放行 8080，无需再改
 
 ## 防火墙
 
