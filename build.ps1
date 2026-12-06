@@ -148,6 +148,23 @@ try {
     if (Test-Path $cfg) {
         Copy-Item -Path $cfg -Destination ($exePath + '.config') -Force
     }
+    # WebView2 运行库必须和 exe 放在同一目录：托管的那两个还能靠探测路径找，
+    # 但原生 WebView2Loader.dll 只能按 exe 目录加载，缺了就一启动就崩在 BrowserPage。
+    # 这里每次编译顺手补齐，避免根目录的 exe 变成"打不开"。
+    foreach ($dllName in @('Microsoft.Web.WebView2.Core.dll', 'Microsoft.Web.WebView2.WinForms.dll', 'WebView2Loader.dll')) {
+        $srcDll = Join-Path $libDir $dllName
+        $dstDll = Join-Path $root $dllName
+        if (-not (Test-Path $srcDll)) { continue }
+        $needCopy = $true
+        if (Test-Path $dstDll) {
+            try { $needCopy = (Get-FileHash $srcDll -Algorithm SHA256).Hash -ne (Get-FileHash $dstDll -Algorithm SHA256).Hash }
+            catch { $needCopy = $true }
+        }
+        if ($needCopy) {
+            Copy-Item -Path $srcDll -Destination $dstDll -Force
+            Write-Host ('补齐运行库：' + $dllName) -ForegroundColor DarkGray
+        }
+    }
 } catch {
     Write-Host '============================================' -ForegroundColor Red
     Write-Host ' 编译成功，但替换 exe 失败（程序还在运行，或被占用）' -ForegroundColor Red
