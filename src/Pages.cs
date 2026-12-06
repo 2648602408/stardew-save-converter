@@ -210,12 +210,25 @@ namespace StardewSaveTransfer
             c4.Controls.Add(btnVortex);
             Controls.Add(c4);
 
+            // ---- AI 找 mod（原来在 AI 页，挪到安装流程里：先让 AI 给推荐和搜索词，再去 Nexus 下载）----
+            CardPanel c5 = new CardPanel();
+            c5.Title = "AI 找 mod";
+            c5.SubTitle = "描述想要的效果（如「自动浇水、自动收获」），AI 推荐 3-5 个 mod 并给出搜索词";
+            c5.SetBounds(24, 288, 984, 112);
+            RoundButton b5 = PageBtn("打开 AI 找 mod", 752, 33, 216, 46, false);
+            b5.Click += delegate
+            {
+                using (AiFindDialog d = new AiFindDialog()) d.ShowDialog(FindForm());
+            };
+            c5.Controls.Add(b5);
+            Controls.Add(c5);
+
             lblPath = new Label();
             lblPath.ForeColor = Ui.Muted;
             lblPath.BackColor = Color.Transparent;
             lblPath.Font = Ui.Small;
             lblPath.AutoSize = false;
-            lblPath.SetBounds(24, 288, 984, 20);
+            lblPath.SetBounds(24, 414, 984, 20);
             Controls.Add(lblPath);
 
             lblStatus = new Label();
@@ -223,7 +236,7 @@ namespace StardewSaveTransfer
             lblStatus.BackColor = Color.Transparent;
             lblStatus.Font = Ui.Small;
             lblStatus.AutoSize = false;
-            lblStatus.SetBounds(24, 314, 984, 18);
+            lblStatus.SetBounds(24, 440, 984, 18);
             Controls.Add(lblStatus);
 
             SetStatus("选择一种方式安装", Ui.Faint);
@@ -433,17 +446,15 @@ namespace StardewSaveTransfer
             lblStatus.SetBounds(408, 228, 560, 24);
             c1.Controls.Add(lblStatus);
 
-            CardPanel c2 = new CardPanel();
-            c2.Title = "AI 找 mod";
-            c2.SubTitle = "描述想要的效果（如「自动浇水、自动收获」），AI 推荐 3-5 个 mod 并给出搜索词";
-            c2.SetBounds(24, 342, 984, 120);
-            RoundButton b2 = PageBtn(c2, "打开 AI 找 mod", 752, 37, 216, 46, false);
-            b2.Click += delegate
-            {
-                using (AiFindDialog d = new AiFindDialog()) d.ShowDialog(FindForm());
-            };
-            c2.Controls.Add(b2);
-            Controls.Add(c2);
+            // AI 找 mod 已挪到「MOD 安装」页，这里只留一句指路，避免用户在 AI 页找不到
+            Label lblMove = new Label();
+            lblMove.Text = "「AI 找 mod」已移到「MOD 安装」页 —— 和下载、安装 zip 放在一起。";
+            lblMove.ForeColor = Ui.Faint;
+            lblMove.BackColor = Color.Transparent;
+            lblMove.Font = Ui.Small;
+            lblMove.AutoSize = false;
+            lblMove.SetBounds(26, 344, 960, 22);
+            Controls.Add(lblMove);
         }
 
         static void AddLabel(Control host, string text, int x, int y)
