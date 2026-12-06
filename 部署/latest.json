@@ -1,0 +1,10 @@
+{
+  "version": "3.24",
+  "date": "2026-12-06",
+  "size": 363462,
+  "sha256": "598fae9abdf6a64e58d6fb36861e84ef8bed595e6d2de3ed36b172600d9b19fd",
+  "download": "http://47.97.47.207:8080/StardewSaveConverter-20261206.zip",
+  "mirror": "https://github.com/2648602408/stardew-save-converter/releases/download/v3.24/StardewSaveConverter-20261206.zip",
+  "site": "https://4mnyyjaw87syc.doubao.link/app/app_17kde6t3rfs",
+  "notes": "光晕在攻略页(WebView2)不再卡住；AI 找 mod 入口移入 MOD 安装页，结果可点直达 Nexus，nxm 链接交给 Vortex"
+}

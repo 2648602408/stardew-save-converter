@@ -929,7 +929,7 @@ namespace StardewSaveTransfer
 
     static class Ui
     {
-        public const string AppVersion = "v3.23";
+        public const string AppVersion = "v3.24";
 
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
