@@ -6,6 +6,6 @@
   "download": "https://stardew-dl.oss-cn-hangzhou.aliyuncs.com/StardewSaveConverter-20261206.zip",
   "fallback": "http://47.97.47.207:8080/StardewSaveConverter-20261206.zip",
   "mirror": "https://github.com/2648602408/stardew-save-converter/releases/download/v3.24/StardewSaveConverter-20261206.zip",
-  "site": "https://4mnyyjaw87syc.doubao.link/app/app_17kde6t3rfs",
+  "site": "https://2648602408.github.io/",
   "notes": "光晕在攻略页(WebView2)不再卡住；AI 找 mod 入口移入 MOD 安装页，结果可点直达 Nexus，nxm 链接交给 Vortex"
 }
