@@ -38,3 +38,6 @@ _backup_*/
 # 设计参考材料
 设计参考/
 *.bak
+# 官网素材（原图与旧版备份）
+官网/hero-farm.png
+官网/index.backup.html
