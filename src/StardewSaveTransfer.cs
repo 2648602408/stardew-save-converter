@@ -929,7 +929,7 @@ namespace StardewSaveTransfer
 
     static class Ui
     {
-        public const string AppVersion = "v3.24";
+        public const string AppVersion = "v3.25";
 
         [System.Runtime.InteropServices.DllImport("dwmapi.dll")]
         static extern int DwmSetWindowAttribute(IntPtr hwnd, int attr, ref int attrValue, int attrSize);
@@ -1567,6 +1567,57 @@ namespace StardewSaveTransfer
     }
 
     /// <summary>
+    /// 页面切换用的「整页快照」控件：只画一张位图，动画期间不碰任何子控件。
+    /// 位图按浮点偏移绘制，交给 GDI+ 做亚像素插值，所以滑动是连续的，不会一格一格跳。
+    /// </summary>
+    class PageSprite : Control
+    {
+        Bitmap bmp;
+        float offset;
+
+        public PageSprite(Bitmap snapshot)
+        {
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint
+                | ControlStyles.OptimizedDoubleBuffer | ControlStyles.Opaque, true);
+            SetStyle(ControlStyles.Selectable, false);
+            bmp = snapshot;
+        }
+
+        /// <summary>纵向偏移（像素，可带小数）。</summary>
+        public void SetOffset(float dy)
+        {
+            if (Math.Abs(dy - offset) < 0.01f) return;
+            offset = dy;
+            Invalidate();
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            if (bmp == null) return;
+            Graphics g = e.Graphics;
+            using (SolidBrush bg = new SolidBrush(Ui.Bg))
+                g.FillRectangle(bg, ClientRectangle);       // 位移让出的那一条补底色
+            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
+            g.DrawImage(bmp, 0f, offset, bmp.Width, bmp.Height);
+        }
+
+        protected override void OnPaintBackground(PaintEventArgs e)
+        {
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing && bmp != null)
+            {
+                bmp.Dispose();
+                bmp = null;
+            }
+            base.Dispose(disposing);
+        }
+    }
+
+    /// <summary>
     /// 页面底板：只负责铺一层纯色。
     /// 光晕已经搬到 GlowLayer 独立窗口，这里不再每帧重绘 —— 这是不再卡顿的根本原因。
     /// </summary>
@@ -1766,7 +1817,7 @@ namespace StardewSaveTransfer
             Font = Ui.Bold;
             Cursor = Cursors.Hand;
             tmrHover = new System.Windows.Forms.Timer();
-            tmrHover.Interval = 16;
+            tmrHover.Interval = 8;
             tmrHover.Tick += delegate { StepHover(); };
         }
 
@@ -1950,7 +2001,7 @@ namespace StardewSaveTransfer
             MouseLeave += delegate { CheckHover(); };
             MouseMove += delegate { CheckHover(); };
             animT = new Timer();
-            animT.Interval = 16;
+            animT.Interval = 8;
             animT.Tick += delegate
             {
                 hoverTw.Step();
@@ -2029,7 +2080,7 @@ namespace StardewSaveTransfer
             // 顶部给标题区、底部给状态区,导航项(Dock=Top)堆在中间
             Padding = new Padding(0, 112, 0, 92);
             chipT = new Timer();
-            chipT.Interval = 16;
+            chipT.Interval = 8;
             chipT.Tick += delegate
             {
                 warnT = warnTw.Step();
@@ -2122,7 +2173,7 @@ namespace StardewSaveTransfer
             Height = 40;
             Width = 392;
             tmr = new System.Windows.Forms.Timer();
-            tmr.Interval = 16;
+            tmr.Interval = 8;
             tmr.Tick += delegate { Step(); };
         }
 
@@ -2292,7 +2343,7 @@ namespace StardewSaveTransfer
             if (rowHoverTmr == null)
             {
                 rowHoverTmr = new Timer();
-                rowHoverTmr.Interval = 16;
+                rowHoverTmr.Interval = 8;
                 rowHoverTmr.Tick += delegate
                 {
                     hoverT = rowTw.Step();
@@ -2879,17 +2930,17 @@ namespace StardewSaveTransfer
         System.Windows.Forms.Timer tmrPageAnim;
         Panel pageAnimTarget;
         Stopwatch pageAnimSw = new Stopwatch();
-        int pageAnimStagger = 26;
 
         System.Windows.Forms.Timer tmrGlow;
         System.Windows.Forms.Timer tmrCursor;
         float glowX, glowY, glowTX, glowTY;
+        // 光晕追随光标的时间常数（毫秒）：越小越跟手，45ms 接近系统光标的手感
+        const float GlowTauMs = 45f;
         bool glowReady;
         MouseGlowFilter glowFilter;
         GlowLayer glowLayer;
-        // 页面切换动画的控件快照(开始动画时建一次,逐帧不再枚举 Controls/字典)
-        Control[] pageAnimCtrls;
-        int[] pageAnimTops;
+        // 页面切换动画：整页抓成一张位图后只动这张图（见 PageSprite）
+        PageSprite pageAnimSprite;
 
         System.Windows.Forms.Timer tmrGame;
         string lastGameStatus = "";
@@ -2960,6 +3011,7 @@ namespace StardewSaveTransfer
             FormClosing += delegate
             {
                 CleanupImport();
+                StopPageAnim();
                 if (tmrGame != null)
                 {
                     tmrGame.Stop();
@@ -3105,18 +3157,18 @@ namespace StardewSaveTransfer
             tmrProgress.Tick += OnProgressTick;
 
             tmrPageAnim = new System.Windows.Forms.Timer();
-            tmrPageAnim.Interval = 16;
+            tmrPageAnim.Interval = 8;
             tmrPageAnim.Tick += delegate { PageAnimTick(); };
 
             tmrGlow = new System.Windows.Forms.Timer();
-            tmrGlow.Interval = 16;
+            tmrGlow.Interval = 8;
             tmrGlow.Tick += delegate { GlowTick(); };
 
             // 光标兜底轮询：WebView2（攻略页、浏览器页）是跨进程子窗口，
             // WM_MOUSEMOVE 不会进本进程的消息队列，MouseGlowFilter 收不到，
             // 光晕就会停在原地不动。这里直接读系统光标位置，不依赖消息路由。
             tmrCursor = new System.Windows.Forms.Timer();
-            tmrCursor.Interval = 16;
+            tmrCursor.Interval = 8;
             tmrCursor.Tick += delegate { CursorWatchTick(); };
             tmrCursor.Start();
 
@@ -3641,11 +3693,14 @@ namespace StardewSaveTransfer
 
         void GlowTick()
         {
+            // 时间常数 45ms（原来每帧固定乘 0.2，16ms 一帧等于 80ms，跟手会"黏"）。
+            // 用指数衰减算每帧系数，帧率改动后手感不变。
+            float alpha = 1f - (float)Math.Exp(-8.0 / GlowTauMs);
             float dx = glowTX - glowX;
             float dy = glowTY - glowY;
-            glowX += dx * 0.2f;
-            glowY += dy * 0.2f;
-            if (Math.Abs(dx) < 0.6f && Math.Abs(dy) < 0.6f)
+            glowX += dx * alpha;
+            glowY += dy * alpha;
+            if (Math.Abs(dx) < 0.35f && Math.Abs(dy) < 0.35f)
             {
                 glowX = glowTX;
                 glowY = glowTY;
@@ -3675,60 +3730,90 @@ namespace StardewSaveTransfer
         {
             return c is ListView;
         }
-
+        /// <summary>
+        /// 页面切换：先把整页抓成一张位图，再只动这张图。
+        /// 老做法是逐帧改每个卡片的 Top——每改一次就是一个 SetWindowPos + 整块重绘，
+        /// 控件一多帧率就掉，而且整数像素只能 1px 一台阶地跳。
+        /// 换成位图后每帧只有一次贴图，还能做亚像素位移，60fps 就能看出"顺"。
+        /// 代价是每切一次页多一张整页位图（几 MB，用完就释放）。
+        /// </summary>
         void StartPageAnim(Panel page)
         {
-            // 浏览器页里是 WebView2（独立 HWND），对它做位移动画只会闪烁，跳过
+            StopPageAnim();
+
+            // 浏览器页里是 WebView2（独立 HWND），位图抓不到画面，跳过动画
             if (page == null || tmrPageAnim == null || page is BrowserPage) return;
+
             pageAnimTarget = page;
+            if (page.Width <= 0 || page.Height <= 0) return;
 
-            // 快照一次：逐帧只读数组，不再枚举 Controls。按 Top 排序，让上浮顺序跟视觉顺序一致，
-            // 不再受 Controls 添加顺序影响；控件多时压缩间隔，避免尾巴拖太久。
-            List<Control> cs = new List<Control>();
-            for (int i = 0; i < page.Controls.Count; i++)
+            Bitmap bmp = null;
+            try
             {
-                Control c = page.Controls[i];
-                if (HeavyChild(c)) continue;
-                cs.Add(c);
+                bmp = new Bitmap(page.Width, page.Height);
+                page.DrawToBitmap(bmp, new Rectangle(0, 0, page.Width, page.Height));
             }
-            cs.Sort(delegate(Control a, Control b) { return a.Top.CompareTo(b.Top); });
+            catch
+            {
+                if (bmp != null) { bmp.Dispose(); bmp = null; }
+            }
+            if (bmp == null) return;   // 抓不到画面就照常静态显示，别硬做动画
 
-            pageAnimCtrls = cs.ToArray();
-            int n = pageAnimCtrls.Length;
-            pageAnimTops = new int[n];
-            pageAnimStagger = n <= 1 ? 0 : Math.Min(26, 520 / (n - 1));
-            for (int i = 0; i < n; i++) pageAnimTops[i] = pageAnimCtrls[i].Top;
+            PageSprite sp = new PageSprite(bmp);
+            sp.SetBounds(page.Left, page.Top, page.Width, page.Height);
+            page.Parent.Controls.Add(sp);
+            sp.BringToFront();
+            page.Visible = false;      // 位图完全盖住这块区域，真页面先藏起来
 
+            pageAnimSprite = sp;
             pageAnimSw.Restart();
             tmrPageAnim.Start();
         }
 
         void PageAnimTick()
         {
-            Panel page = pageAnimTarget;
-            Control[] cs = pageAnimCtrls;
-            if (page == null || !page.Visible || cs == null)
+            PageSprite sp = pageAnimSprite;
+            if (sp == null || sp.IsDisposed) { tmrPageAnim.Stop(); return; }
+
+            float k = Ui.Clamp01(pageAnimSw.ElapsedMilliseconds / 280f);
+            sp.SetOffset(14f * (1f - Ui.EaseOut(k)));
+            if (k >= 1f) StopPageAnim();
+        }
+
+        /// <summary>收掉动画（正常结束、连点切页、关窗都走这里）。</summary>
+        void StopPageAnim()
+        {
+            if (tmrPageAnim != null) tmrPageAnim.Stop();
+
+            PageSprite sp = pageAnimSprite;
+            pageAnimSprite = null;
+            if (sp != null)
             {
-                tmrPageAnim.Stop();
-                return;
+                sp.Visible = false;
+                sp.Dispose();
             }
-            float t = pageAnimSw.ElapsedMilliseconds;
-            for (int i = 0; i < cs.Length; i++)
+            if (pageAnimTarget != null && !pageAnimTarget.IsDisposed)
             {
-                Control c = cs[i];
-                if (c == null || c.IsDisposed) continue;
-                float local = Ui.Clamp01((t - i * pageAnimStagger) / 300f);
-                c.Top = pageAnimTops[i] + (int)(14f * (1f - Ui.EaseOut(local)));
+                try { pageAnimTarget.Visible = (pageAnimTarget == CurrentPagePanel()); }
+                catch { }
+                pageAnimTarget = null;
             }
-            if (t >= 300 + cs.Length * pageAnimStagger)
-            {
-                for (int i = 0; i < cs.Length; i++)
-                {
-                    Control c = cs[i];
-                    if (c != null && !c.IsDisposed) c.Top = pageAnimTops[i];
-                }
-                tmrPageAnim.Stop();
-            }
+        }
+
+        Panel CurrentPagePanel()
+        {
+            if (currentPage == FlowPage.Welcome) return pageWelcome;
+            if (currentPage == FlowPage.Step1) return pageStep1;
+            if (currentPage == FlowPage.Step2) return pageStep2;
+            if (currentPage == FlowPage.Step3) return pageStep3;
+            if (currentPage == FlowPage.Progress) return pageProgress;
+            if (currentPage == FlowPage.Mods) return pageMods;
+            if (currentPage == FlowPage.Install) return pageInstall;
+            if (currentPage == FlowPage.Ai) return pageAi;
+            if (currentPage == FlowPage.Settings) return pageSettings;
+            if (currentPage == FlowPage.Wiki) return pageWiki;
+            if (currentPage == FlowPage.Browser) return pageBrowser;
+            return pageDone;
         }
 
         void ShowPage(FlowPage p)
@@ -4951,7 +5036,7 @@ namespace StardewSaveTransfer
             BackColor = Color.Transparent;
             Cursor = Cursors.Hand;
             tmr = new System.Windows.Forms.Timer();
-            tmr.Interval = 16;
+            tmr.Interval = 8;
             tmr.Tick += delegate
             {
                 hoverTw.Step();
