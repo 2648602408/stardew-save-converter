@@ -8,7 +8,9 @@
 
 **[下载 v3.24（355 KB，GitHub）](https://github.com/2648602408/stardew-save-converter/releases/download/v3.24/StardewSaveConverter-20261206.zip)**
 
-[全部版本](https://github.com/2648602408/stardew-save-converter/releases) · [官网](https://2648602408.github.io/)
+[全部版本](https://github.com/2648602408/stardew-save-converter/releases)
+
+官网：<https://2648602408.github.io/>
 
 > 国内直链走阿里云，不需要代理，速度最快；GitHub 那份是备用，境内可能极慢。
 
