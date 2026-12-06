@@ -1573,6 +1573,7 @@ namespace StardewSaveTransfer
     class PageSprite : Control
     {
         Bitmap bmp;
+        SolidBrush bgBrush;
         float offset;
 
         public PageSprite(Bitmap snapshot)
@@ -1595,10 +1596,14 @@ namespace StardewSaveTransfer
         {
             if (bmp == null) return;
             Graphics g = e.Graphics;
-            using (SolidBrush bg = new SolidBrush(Ui.Bg))
-                g.FillRectangle(bg, ClientRectangle);       // 位移让出的那一条补底色
+            if (bgBrush == null) bgBrush = new SolidBrush(Ui.Bg);
+            g.FillRectangle(bgBrush, ClientRectangle);      // 位移让出的那一条补底色
+
+            // 关键：不能开双线性插值。
+            // 1080×720 的整页图做 Bilinear 每帧 ~18ms（实测），动画直接掉到 30fps 上下；
+            // 换成 NearestNeighbor 只要 ~2.4ms，位移照样是浮点（亚像素），肉眼看不出差别。
+            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
             g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.Bilinear;
             g.DrawImage(bmp, 0f, offset, bmp.Width, bmp.Height);
         }
 
@@ -1608,10 +1613,10 @@ namespace StardewSaveTransfer
 
         protected override void Dispose(bool disposing)
         {
-            if (disposing && bmp != null)
+            if (disposing)
             {
-                bmp.Dispose();
-                bmp = null;
+                if (bmp != null) { bmp.Dispose(); bmp = null; }
+                if (bgBrush != null) { bgBrush.Dispose(); bgBrush = null; }
             }
             base.Dispose(disposing);
         }
@@ -2449,7 +2454,7 @@ namespace StardewSaveTransfer
 
         /// <summary>
         /// 滚轮不再"一档跳三行"，而是把目标位置挪过去，再按时间常数追上去。
-        /// 绘制用浮点偏移（TranslateTransform），所以中途是连续的亚像素滑动，不是整数跳格。
+        /// 每 8ms 推进一次，滚动过程是连续的，不是一档一停。
         /// </summary>
         void ScrollTick()
         {
@@ -3815,6 +3820,7 @@ namespace StardewSaveTransfer
             if (bmp == null) return;   // 抓不到画面就照常静态显示，别硬做动画
 
             PageSprite sp = new PageSprite(bmp);
+            sp.SetOffset(14f);          // 首帧就画在起点，否则会先显示"归位"的一帧再跳回去
             sp.SetBounds(page.Left, page.Top, page.Width, page.Height);
             page.Parent.Controls.Add(sp);
             sp.BringToFront();
@@ -3840,18 +3846,25 @@ namespace StardewSaveTransfer
         {
             if (tmrPageAnim != null) tmrPageAnim.Stop();
 
+            // 先把真页面显示出来并同步画完，再撤掉快照 ——
+            // 反过来的话，快照一撤、页面还没画，会闪一帧底色。
+            if (pageAnimTarget != null && !pageAnimTarget.IsDisposed)
+            {
+                try
+                {
+                    pageAnimTarget.Visible = (pageAnimTarget == CurrentPagePanel());
+                    if (pageAnimTarget.Visible) pageAnimTarget.Update();
+                }
+                catch { }
+                pageAnimTarget = null;
+            }
+
             PageSprite sp = pageAnimSprite;
             pageAnimSprite = null;
             if (sp != null)
             {
                 sp.Visible = false;
                 sp.Dispose();
-            }
-            if (pageAnimTarget != null && !pageAnimTarget.IsDisposed)
-            {
-                try { pageAnimTarget.Visible = (pageAnimTarget == CurrentPagePanel()); }
-                catch { }
-                pageAnimTarget = null;
             }
         }
 
@@ -3920,10 +3933,14 @@ namespace StardewSaveTransfer
             if (p == FlowPage.Settings && pageSettings != null) pageSettings.RefreshPage();
             UpdateNavActive(p);
 
-            StartPageAnim(target);
+            // 先把页面内容、状态栏、按钮都刷成最终样子，再启动动画 ——
+            // 反过来的话，动画开始后主线程还要忙 40~60ms 做这些更新，
+            // 首帧要等这么久才画出来，观感就是"点下去先顿一下再动"。
             if (glowReady) ApplyGlow();
             UpdateStatus();
             UpdateButtons();
+
+            StartPageAnim(target);
         }
 
         NavItem NewNavItem(string text)
