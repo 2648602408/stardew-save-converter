@@ -1,4 +1,4 @@
-﻿# 星露谷存档转换器 v3.24
+# 星露谷存档转换器 v3.24
 
 把多人存档转成「你当主角」的版本；也可以导入房主发来的新存档，覆盖你本地旧的转换档。
 
@@ -8,7 +8,7 @@
 
 **[下载 v3.24（348 KB，GitHub）](https://github.com/2648602408/stardew-save-converter/releases/download/v3.24/StardewSaveConverter-20261206.zip)**
 
-[全部版本](https://github.com/2648602408/stardew-save-converter/releases) · [官网](https://4mnyyjaw87syc.doubao.link/app/app_17kde6t3rfs)
+[全部版本](https://github.com/2648602408/stardew-save-converter/releases) · [官网](https://2648602408.github.io/)
 
 > 国内直链走阿里云，不需要代理，速度最快；GitHub 那份是备用，境内可能极慢。
 
