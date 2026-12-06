@@ -4,7 +4,7 @@
 
 ## 下载
 
-**[下载 v3.24（355 KB，国内直链）](http://47.97.47.207:8080/StardewSaveConverter-20261206.zip)**
+**[下载 v3.24（355 KB，国内直链）](https://stardew-dl.oss-cn-hangzhou.aliyuncs.com/StardewSaveConverter-20261206.zip)**
 
 **[下载 v3.24（355 KB，GitHub）](https://github.com/2648602408/stardew-save-converter/releases/download/v3.24/StardewSaveConverter-20261206.zip)**
 
