@@ -2,6 +2,12 @@
 
 把多人存档转成「你当主角」的版本；也可以导入房主发来的新存档，覆盖你本地旧的转换档。
 
+## 下载
+
+**[下载 v3.24（348 KB）](https://github.com/2648602408/stardew-save-converter/releases/download/v3.24/StardewSaveConverter-20261206.zip)** · [全部版本](https://github.com/2648602408/stardew-save-converter/releases) · [官网](https://4mnyyjaw87syc.doubao.link/app/app_17kde6t3rfs)
+
+解压 → 双击「先运行我-解除锁定.bat」→ 双击 `星露谷存档转换器.exe`。
+
 ## 使用
 
 双击 `星露谷存档转换器.exe` 即可（Win10/11 自带 .NET Framework 4.x，无需安装）。
