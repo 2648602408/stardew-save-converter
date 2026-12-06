@@ -2325,7 +2325,20 @@ namespace StardewSaveTransfer
         protected int Count;
         protected int Selected = -1;
         protected int Hover = -1;
-        protected int ScrollY;
+        protected int ScrollY;              // 滚动目标位置（逻辑值）
+        float scrollCur;                    // 当前绘制位置，允许小数 -> 亚像素滑动
+        Timer scrollTmr;
+
+        // 滚动缓动的时间常数(ms)：小一点更跟手，大一点更飘
+        const float ScrollTauMs = 55f;
+
+        /// <summary>把滚动位置重置到顶部（换数据时用，避免残留半截偏移）。</summary>
+        protected void ResetScroll()
+        {
+            ScrollY = 0;
+            scrollCur = 0f;
+            if (scrollTmr != null) scrollTmr.Stop();
+        }
 
         float hoverT;                 // 行悬停背景淡入进度 0→1（时间缓动）
         readonly Ui.Tween rowTw = new Ui.Tween(0f);
@@ -2358,6 +2371,7 @@ namespace StardewSaveTransfer
         protected override void OnHandleDestroyed(EventArgs e)
         {
             if (rowHoverTmr != null) { rowHoverTmr.Stop(); rowHoverTmr.Dispose(); rowHoverTmr = null; }
+            if (scrollTmr != null) { scrollTmr.Stop(); scrollTmr.Dispose(); scrollTmr = null; }
             base.OnHandleDestroyed(e);
         }
 
@@ -2421,21 +2435,57 @@ namespace StardewSaveTransfer
         {
             if (ScrollY > MaxScroll) ScrollY = MaxScroll;
             if (ScrollY < 0) ScrollY = 0;
+            if (scrollCur > MaxScroll) scrollCur = MaxScroll;
+            if (scrollCur < 0) scrollCur = 0f;
         }
 
-        void SetScroll(int v)
+        void EnsureScrollTmr()
+        {
+            if (scrollTmr != null) return;
+            scrollTmr = new Timer();
+            scrollTmr.Interval = 8;
+            scrollTmr.Tick += delegate { ScrollTick(); };
+        }
+
+        /// <summary>
+        /// 滚轮不再"一档跳三行"，而是把目标位置挪过去，再按时间常数追上去。
+        /// 绘制用浮点偏移（TranslateTransform），所以中途是连续的亚像素滑动，不是整数跳格。
+        /// </summary>
+        void ScrollTick()
+        {
+            float diff = ScrollY - scrollCur;
+            if (Math.Abs(diff) < 0.2f)
+            {
+                scrollCur = ScrollY;
+                scrollTmr.Stop();
+                Invalidate();
+                return;
+            }
+            float alpha = 1f - (float)Math.Exp(-8.0 / ScrollTauMs);
+            scrollCur += diff * alpha;
+            Invalidate();
+        }
+
+        void SetScroll(int v, bool instant)
         {
             int nv = Math.Max(0, Math.Min(MaxScroll, v));
-            if (nv != ScrollY)
+            if (instant)
             {
                 ScrollY = nv;
+                scrollCur = nv;
+                if (scrollTmr != null) scrollTmr.Stop();
                 Invalidate();
+                return;
             }
+            if (nv == ScrollY) return;
+            ScrollY = nv;
+            EnsureScrollTmr();
+            if (!scrollTmr.Enabled) scrollTmr.Start();
         }
 
         int IndexAt(int y)
         {
-            int idx = (y + ScrollY) / RowHeight;
+            int idx = (int)((y + scrollCur) / RowHeight);
             return (idx >= 0 && idx < Count) ? idx : -1;
         }
 
@@ -2452,7 +2502,7 @@ namespace StardewSaveTransfer
             int thumbH = Math.Max(30, (int)(trackH * ratio));
             if (thumbH > trackH) thumbH = trackH;
             int range = trackH - thumbH;
-            int thumbY = ScrollPad + (range > 0 ? (int)((long)range * ScrollY / MaxScroll) : 0);
+            int thumbY = ScrollPad + (range > 0 ? (int)((long)range * (long)Math.Round(scrollCur) / MaxScroll) : 0);
             return new Rectangle(Width - ScrollW - ScrollPad, thumbY, ScrollW, thumbH);
         }
 
@@ -2468,7 +2518,7 @@ namespace StardewSaveTransfer
         protected override void OnMouseWheel(MouseEventArgs e)
         {
             base.OnMouseWheel(e);
-            SetScroll(ScrollY - e.Delta * 3 * RowHeight / 120);
+            SetScroll(ScrollY - e.Delta * 3 * RowHeight / 120, false);
         }
 
         protected override void OnMouseDown(MouseEventArgs e)
@@ -2483,11 +2533,11 @@ namespace StardewSaveTransfer
                 {
                     dragging = true;
                     dragStartY = e.Y;
-                    dragStartScroll = ScrollY;
+                    dragStartScroll = (int)Math.Round(scrollCur);
                 }
                 else
                 {
-                    SetScroll(ScrollY + (e.Y < thumb.Top ? -Height : Height));
+                    SetScroll(ScrollY + (e.Y < thumb.Top ? -Height : Height), false);
                 }
                 return;
             }
@@ -2505,7 +2555,7 @@ namespace StardewSaveTransfer
                 int thumbH = ThumbRect().Height;
                 int range = trackH - thumbH;
                 if (range > 0)
-                    SetScroll(dragStartScroll + (int)((long)(e.Y - dragStartY) * MaxScroll / range));
+                    SetScroll(dragStartScroll + (int)((long)(e.Y - dragStartY) * MaxScroll / range), true);
                 return;
             }
 
@@ -2577,10 +2627,15 @@ namespace StardewSaveTransfer
             using (SolidBrush bg = new SolidBrush(Ui.Card))
                 g.FillRectangle(bg, ClientRectangle);
 
-            int first = ScrollY / RowHeight;
-            int last = Math.Min(Count - 1, (ScrollY + Height) / RowHeight);
+            // 滚动位置取整后再喂给 DrawRow：行内既有 GDI+ 也有 TextRenderer(GDI)，
+            // GDI 不吃 Graphics 的变换，所以这里不能用 TranslateTransform，
+            // 只能把整数偏移算进矩形。缓动仍在跑，视觉上是连续的慢速滑动。
+            int off = (int)Math.Round(scrollCur);
+            int first = off / RowHeight;
+            int last = Math.Min(Count - 1, (off + Height) / RowHeight);
+            if (first < 0) first = 0;
             for (int i = first; i <= last; i++)
-                DrawRow(g, new Rectangle(0, i * RowHeight - ScrollY, Width, RowHeight), i);
+                DrawRow(g, new Rectangle(0, i * RowHeight - off, Width, RowHeight), i);
 
             DrawScrollbar(g);
         }
@@ -2623,7 +2678,7 @@ namespace StardewSaveTransfer
             items = list != null ? list : new List<SaveInfo>();
             Count = items.Count;
             Selected = -1;
-            ScrollY = 0;
+            ResetScroll();
             Hover = -1;
 
             if (selectName != null)

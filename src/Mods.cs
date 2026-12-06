@@ -1207,7 +1207,7 @@ namespace StardewSaveTransfer
             items = list != null ? list : new List<ModInfo>();
             Count = items.Count;
             Selected = -1;
-            ScrollY = 0;
+            ResetScroll();
             Hover = -1;
 
             // 启停会改文件夹名（前面加点），比较时去掉前导点才能保持选中
