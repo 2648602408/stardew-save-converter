@@ -249,7 +249,18 @@ namespace StardewSaveTransfer
             core.NewWindowRequested += delegate(object s, CoreWebView2NewWindowRequestedEventArgs e)
             {
                 e.Handled = true;
+                if (IsNxm(e.Uri)) { HandOffToVortex(e.Uri); return; }
                 try { core.Navigate(e.Uri); } catch { }
+            };
+
+            // Nexus 页面上点「MOD MANAGER DOWNLOAD」会导航到 nxm://（里面带 Nexus 发的临时下载令牌）。
+            // WebView2 不认识这个协议，必须先拦下来交给系统，否则点了没反应；
+            // 交给 Vortex 后它就是官方的那套「自动下载 + 自动部署」，不用再手动存 zip。
+            core.NavigationStarting += delegate(object s, CoreWebView2NavigationStartingEventArgs e)
+            {
+                if (!IsNxm(e.Uri)) return;
+                e.Cancel = true;
+                HandOffToVortex(e.Uri);
             };
 
             core.DownloadStarting += OnDownloadStarting;
@@ -290,6 +301,40 @@ namespace StardewSaveTransfer
             if (lblStatus == null) return;
             lblStatus.ForeColor = color;
             lblStatus.Text = text;
+        }
+
+        // ---------------------------------------------------- 交给 Vortex
+
+        static bool IsNxm(string url)
+        {
+            return url != null && url.StartsWith("nxm://", StringComparison.OrdinalIgnoreCase);
+        }
+
+        /// <summary>把 Nexus 生成的 nxm 链接转给系统（Vortex 注册的协议），由它下载并部署。</summary>
+        void HandOffToVortex(string nxmUrl)
+        {
+            SetStatus("已交给 Vortex，稍等它弹出来下载…", Ui.Success);
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(nxmUrl)
+                    {
+                        UseShellExecute = true
+                    });
+                }
+                catch (Exception ex)
+                {
+                    try
+                    {
+                        BeginInvoke(new MethodInvoker(delegate
+                        {
+                            SetStatus("没找到能接管 nxm 的程序（Vortex 没装？）：" + ex.Message, Ui.Danger);
+                        }));
+                    }
+                    catch { }
+                }
+            });
         }
 
         // ---------------------------------------------------- 下载

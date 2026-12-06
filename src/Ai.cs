@@ -234,10 +234,20 @@ namespace StardewSaveTransfer
     /// </summary>
     class AiFindDialog : Form
     {
-        TextBox txtNeed, txtResult;
-        Label lblStatus;
+        TextBox txtNeed;
+        Panel listHost;
+        Label lblStatus, lblEmpty;
         RoundButton btnAsk, btnSearch, btnClose;
         string lastKeyword = "";
+        readonly List<Reco> recos = new List<Reco>();
+
+        /// <summary>一条推荐：名字 | 中文说明 | 搜索词。</summary>
+        class Reco
+        {
+            public string Name = "";
+            public string Desc = "";
+            public string Keyword = "";
+        }
 
         public AiFindDialog()
         {
@@ -253,7 +263,8 @@ namespace StardewSaveTransfer
             DoubleBuffered = true;
 
             AddLabel("描述你想要的效果", new Font("Microsoft YaHei UI", 13F, FontStyle.Bold), Ui.Text, 24, 14, 500, 26);
-            AddLabel("AI 会推荐 mod 并给出搜索词", Ui.Small, Ui.Muted, 24, 42, 650, 18);
+            AddLabel("推荐完点一条即可去 Nexus；页面上点「MOD MANAGER DOWNLOAD」会直接交给 Vortex 装",
+                Ui.Small, Ui.Muted, 24, 42, 652, 18);
 
             Panel box = new Panel();
             box.SetBounds(24, 68, 652, 34);
@@ -284,16 +295,21 @@ namespace StardewSaveTransfer
             btnAsk.Click += delegate { OnAsk(); };
             Controls.Add(btnAsk);
 
-            txtResult = new TextBox();
-            txtResult.Multiline = true;
-            txtResult.ReadOnly = true;
-            txtResult.ScrollBars = ScrollBars.Vertical;
-            txtResult.BackColor = Ui.Card;
-            txtResult.ForeColor = Ui.Text;
-            txtResult.Font = Ui.Body;
-            txtResult.BorderStyle = BorderStyle.FixedSingle;
-            txtResult.SetBounds(24, 160, 652, 290);
-            Controls.Add(txtResult);
+            // 结果区：一条一行，点谁去谁的 Nexus 页面（不再是只能整体搜一个词的纯文本）
+            listHost = new Panel();
+            listHost.SetBounds(24, 152, 652, 296);
+            listHost.BackColor = Ui.Bg;
+            listHost.AutoScroll = true;
+            Controls.Add(listHost);
+
+            lblEmpty = new Label();
+            lblEmpty.AutoSize = false;
+            lblEmpty.BackColor = Color.Transparent;
+            lblEmpty.Font = Ui.Small;
+            lblEmpty.ForeColor = Ui.Faint;
+            lblEmpty.Text = "推荐结果会显示在这里，点任意一条 → 直接打开它的 Nexus 页面。";
+            lblEmpty.SetBounds(4, 8, 620, 22);
+            listHost.Controls.Add(lblEmpty);
 
             lblStatus = new Label();
             lblStatus.AutoSize = false;
@@ -303,7 +319,7 @@ namespace StardewSaveTransfer
             lblStatus.SetBounds(24, 456, 652, 18);
             Controls.Add(lblStatus);
 
-            btnSearch = MakeButton("在 Nexus 搜索 →", 24, 478, 160, 36, false);
+            btnSearch = MakeButton("按关键词搜 →", 24, 478, 150, 36, false);
             btnSearch.Click += delegate { OnSearch(); };
             btnSearch.Enabled = false;
             Controls.Add(btnSearch);
@@ -352,7 +368,8 @@ namespace StardewSaveTransfer
             }
 
             btnAsk.Enabled = false;
-            txtResult.Text = "";
+            listHost.Controls.Clear();
+            recos.Clear();
             SetStatus("AI 正在思考…", Ui.Faint);
 
             string desc = need;
@@ -371,14 +388,161 @@ namespace StardewSaveTransfer
                             SetStatus("失败：" + err, Ui.Danger);
                             return;
                         }
-                        txtResult.Text = r.Replace("\n", "\r\n");
+                        FillRows(r);
                         lastKeyword = GuessKeyword(r, desc);
                         btnSearch.Enabled = lastKeyword.Length > 0;
-                        SetStatus("已推荐，可点「在 Nexus 搜索」到浏览器里下载", Ui.Success);
+                        SetStatus(recos.Count > 0
+                            ? "点任意一条 → 直接去它的 Nexus 页面（下载交给 Vortex 或本程序自动装）"
+                            : "AI 没按格式给出条目，可点「按关键词搜索」自己找", Ui.Success);
                     }));
                 }
                 catch { }
             });
+        }
+
+        // ---------------------------------------------------- 结果行
+
+        void FillRows(string result)
+        {
+            listHost.Controls.Clear();
+            recos.Clear();
+
+            foreach (string raw in result.Split('\n'))
+            {
+                string line = raw.Trim();
+                if (line.Length == 0) continue;
+                string[] parts = line.Split('|');
+                if (parts.Length < 2) continue;
+                Reco r = new Reco();
+                r.Name = CleanPart(parts[0]);
+                r.Desc = CleanPart(parts[1]);
+                r.Keyword = parts.Length >= 3 ? CleanPart(parts[2]) : r.Name;
+                if (r.Name.Length == 0) continue;
+                recos.Add(r);
+            }
+
+            if (recos.Count == 0)
+            {
+                lblEmpty.Text = "AI 这次没按「名字 | 说明 | 搜索词」的格式回，原文如下：\r\n\r\n" + result.Trim();
+                lblEmpty.SetBounds(4, 8, 612, 280);
+                listHost.Controls.Add(lblEmpty);
+                return;
+            }
+
+            int y = 0;
+            foreach (Reco reco in recos)
+            {
+                y += AddRow(reco, y);
+            }
+        }
+
+        /// <summary>按当前 DPI 缩放：窗体在 ctor 里整体 Scale 过，后加的行要自己换算。</summary>
+        float RowScale()
+        {
+            try
+            {
+                using (Graphics g = listHost.CreateGraphics()) return Math.Max(1f, g.DpiX / 96f);
+            }
+            catch { return 1f; }
+        }
+
+        static string CleanPart(string s)
+        {
+            s = s.Trim().TrimStart('-', '•', '*', '·').Trim();
+            int i = 0;
+            while (i < s.Length && char.IsDigit(s[i])) i++;
+            if (i > 0 && i < s.Length && (s[i] == '.' || s[i] == '、' || s[i] == ')'))
+                s = s.Substring(i + 1).Trim();
+            return s;
+        }
+
+        /// <summary>画一行推荐，返回这一行占掉的高度（含行间距）。</summary>
+        int AddRow(Reco r, int y)
+        {
+            float s = RowScale();
+            int rowH = (int)(48 * s);
+            int gap = (int)(6 * s);
+            int rowW = Math.Max((int)(300 * s), listHost.ClientSize.Width - (int)(22 * s));
+
+            Panel row = new Panel();
+            row.SetBounds(0, y, rowW, rowH);
+            row.BackColor = Ui.Bg;
+            row.Cursor = Cursors.Hand;
+
+            bool hot = false;
+            row.Paint += delegate(object o, PaintEventArgs pe)
+            {
+                pe.Graphics.SmoothingMode = System.Drawing.Drawing2D.SmoothingMode.AntiAlias;
+                Rectangle rect = new Rectangle(0, 0, row.Width - 1, row.Height - 1);
+                using (System.Drawing.Drawing2D.GraphicsPath p = Ui.Round(rect, (int)(8 * s)))
+                using (SolidBrush b = new SolidBrush(hot ? Ui.CardHover : Ui.Card))
+                    pe.Graphics.FillPath(b, p);
+                using (System.Drawing.Drawing2D.GraphicsPath p = Ui.Round(rect, (int)(8 * s)))
+                using (Pen pen = new Pen(hot ? Ui.Primary : Ui.Border, 1f))
+                    pe.Graphics.DrawPath(pen, p);
+            };
+
+            Label name = new Label();
+            name.AutoSize = false;
+            name.BackColor = Color.Transparent;
+            name.Font = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Bold);
+            name.ForeColor = Ui.Text;
+            name.Text = r.Name;
+            name.SetBounds((int)(14 * s), (int)(5 * s), rowW - (int)(140 * s), (int)(22 * s));
+            row.Controls.Add(name);
+
+            Label desc = new Label();
+            desc.AutoSize = false;
+            desc.BackColor = Color.Transparent;
+            desc.Font = Ui.Small;
+            desc.ForeColor = Ui.Muted;
+            desc.Text = r.Desc;
+            desc.SetBounds((int)(14 * s), (int)(26 * s), rowW - (int)(140 * s), (int)(17 * s));
+            row.Controls.Add(desc);
+
+            Label go = new Label();
+            go.AutoSize = false;
+            go.BackColor = Color.Transparent;
+            go.Font = Ui.Small;
+            go.ForeColor = Ui.Primary;
+            go.Text = "去 Nexus →";
+            go.SetBounds(rowW - (int)(110 * s), (int)(15 * s), (int)(96 * s), (int)(18 * s));
+            row.Controls.Add(go);
+
+            EventHandler open = delegate { OpenReco(r); };
+            EventHandler enter = delegate { hot = true; row.Invalidate(); };
+            EventHandler leave = delegate { hot = false; row.Invalidate(); };
+
+            Control[] all = new Control[] { row, name, desc, go };
+            foreach (Control c in all)
+            {
+                c.Cursor = Cursors.Hand;
+                c.Click += open;
+                c.MouseEnter += enter;
+                c.MouseLeave += leave;
+            }
+
+            listHost.Controls.Add(row);
+            return rowH + gap;
+        }
+
+        /// <summary>点一条推荐：切到内嵌浏览器，直接打开这条 mod 的 Nexus 页面。</summary>
+        void OpenReco(Reco r)
+        {
+            string kw = r.Name.Length > 0 ? r.Name : r.Keyword;
+            string url = "https://www.nexusmods.com/stardewvalley/search/?gsearch="
+                + Uri.EscapeDataString(kw) + "&gsearchtype=mods";
+
+            MainForm mf = Owner as MainForm;
+            if (mf == null) mf = FindForm() as MainForm;
+
+            Close();
+            if (mf != null)
+            {
+                mf.ShowBrowserPage(url);
+                return;
+            }
+            try { System.Diagnostics.Process.Start(url); } catch { }
         }
 
         /// <summary>优先用 AI 给的第三列；没有就用用户原话。</summary>
@@ -403,7 +567,7 @@ namespace StardewSaveTransfer
                 string url = "https://www.nexusmods.com/stardewvalley/search/?gsearch="
                     + Uri.EscapeDataString(lastKeyword) + "&gsearchtype=mods";
                 System.Diagnostics.Process.Start(url);
-                SetStatus("已在浏览器打开搜索页（Nexus 需登录才能下载）", Ui.Success);
+                SetStatus("已在系统浏览器打开关键词搜索页（Nexus 需登录才能下载）", Ui.Success);
             }
             catch (Exception ex)
             {
