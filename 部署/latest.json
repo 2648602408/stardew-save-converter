@@ -1,11 +1,11 @@
 {
-  "version": "3.24",
+  "version": "3.25",
   "date": "2026-12-06",
-  "size": 363462,
-  "sha256": "598fae9abdf6a64e58d6fb36861e84ef8bed595e6d2de3ed36b172600d9b19fd",
+  "size": 364000,
+  "sha256": "8e9f7fc74ca5d088895287032975ed9124e9a01230ab72e7daed7da9eec38497",
   "download": "https://stardew-dl.oss-cn-hangzhou.aliyuncs.com/StardewSaveConverter-20261206.zip",
   "fallback": "http://47.97.47.207:8080/StardewSaveConverter-20261206.zip",
-  "mirror": "https://github.com/2648602408/stardew-save-converter/releases/download/v3.24/StardewSaveConverter-20261206.zip",
+  "mirror": "https://github.com/2648602408/stardew-save-converter/releases/download/v3.25/StardewSaveConverter-20261206.zip",
   "site": "https://2648602408.github.io/",
-  "notes": "光晕在攻略页(WebView2)不再卡住；AI 找 mod 入口移入 MOD 安装页，结果可点直达 Nexus，nxm 链接交给 Vortex"
+  "notes": "切页动画改用整页快照贴图，单帧 27.6ms→2.6ms；列表滚动改成缓动滑动；光晕跟手更紧；修复缺 WebView2 运行库时打不开"
 }
