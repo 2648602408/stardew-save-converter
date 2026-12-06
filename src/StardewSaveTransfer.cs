@@ -2882,6 +2882,7 @@ namespace StardewSaveTransfer
         int pageAnimStagger = 26;
 
         System.Windows.Forms.Timer tmrGlow;
+        System.Windows.Forms.Timer tmrCursor;
         float glowX, glowY, glowTX, glowTY;
         bool glowReady;
         MouseGlowFilter glowFilter;
@@ -2970,6 +2971,12 @@ namespace StardewSaveTransfer
                     tmrGlow.Stop();
                     tmrGlow.Dispose();
                     tmrGlow = null;
+                }
+                if (tmrCursor != null)
+                {
+                    tmrCursor.Stop();
+                    tmrCursor.Dispose();
+                    tmrCursor = null;
                 }
                 if (glowLayer != null)
                 {
@@ -3104,6 +3111,14 @@ namespace StardewSaveTransfer
             tmrGlow = new System.Windows.Forms.Timer();
             tmrGlow.Interval = 16;
             tmrGlow.Tick += delegate { GlowTick(); };
+
+            // 光标兜底轮询：WebView2（攻略页、浏览器页）是跨进程子窗口，
+            // WM_MOUSEMOVE 不会进本进程的消息队列，MouseGlowFilter 收不到，
+            // 光晕就会停在原地不动。这里直接读系统光标位置，不依赖消息路由。
+            tmrCursor = new System.Windows.Forms.Timer();
+            tmrCursor.Interval = 16;
+            tmrCursor.Tick += delegate { CursorWatchTick(); };
+            tmrCursor.Start();
 
             toast = new ToastPanel();
             toast.SetBounds(530, 660, 420, 40);
@@ -3608,6 +3623,20 @@ namespace StardewSaveTransfer
         void OnFormMouseMove(object sender, MouseEventArgs e)
         {
             TrackMouse(PointToScreen(e.Location));
+        }
+
+        /// <summary>
+        /// 光标兜底跟踪：直接读系统光标，绕开消息路由。
+        /// 用于 WebView2 这类跨进程子窗口——它们把鼠标消息吃掉，
+        /// 只会走 IMessageFilter 的老路径时，光晕会在浏览器区域"卡住"。
+        /// </summary>
+        void CursorWatchTick()
+        {
+            if (!Visible || WindowState == FormWindowState.Minimized) return;
+            if (Form.ActiveForm != this) return;
+            Point cp = System.Windows.Forms.Cursor.Position;
+            if (!Bounds.Contains(cp)) return;
+            TrackMouse(cp);
         }
 
         void GlowTick()
