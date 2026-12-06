@@ -13,11 +13,32 @@
 /opt/stardew-dl/
 ├── nginx.conf          # 独立实例的配置，不碰宝塔那套
 ├── public/
-│   ├── index.html                     # 落地页
+│   ├── index.html                     # 落地页（仓库里的 部署/下载页/index.html 是它的源文件）
 │   ├── latest.json                    # 版本清单（客户端可用来查更新）
 │   └── StardewSaveConverter-*.zip     # 安装包本体
 └── logs/
 ```
+
+仓库里的对应关系：
+
+```
+部署/
+├── nginx.conf          # → /opt/stardew-dl/nginx.conf
+├── stardew-dl.service  # → /etc/systemd/system/stardew-dl.service
+├── 下载页/index.html   # → /opt/stardew-dl/public/index.html
+└── README.md
+```
+
+## 改落地页
+
+改 `部署/下载页/index.html`，然后把它传上去就行（纯静态，不用重启服务）：
+
+```bash
+scp 部署/下载页/index.html root@47.97.47.207:/opt/stardew-dl/public/index.html
+```
+
+页面上有两个必须对齐的地方：下载按钮的文件名、`大小 / SHA-256` 这两行。换包时一处都不能漏。
+「← 返回官网首页」指向 doubao.link 的官网地址，官网若换地址，这里也要同步。
 
 ## 为什么单独起一个 nginx
 
@@ -37,8 +58,9 @@ nginx -t -c /opt/stardew-dl/nginx.conf -p /opt/stardew-dl/   # 检查配置
 
 1. 把新 zip 放到 `/opt/stardew-dl/public/`
 2. 改 `latest.json` 里的 `version` / `size` / `sha256` / `download`
-3. 官网 `index.html` 里的下载链接指向新文件名
-4. 宝塔防火墙（ufw）已放行 8080，无需再改
+3. 改 `部署/下载页/index.html`（文件名、大小、SHA-256）并上传
+4. 官网 `index.html` 里的下载链接指向新文件名
+5. 宝塔防火墙（ufw）已放行 8080，无需再改
 
 ## 防火墙
 
