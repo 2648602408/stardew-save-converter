@@ -1,0 +1,90 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>图标方向提案 · 星露谷存档转换器</title>
+<style>
+  :root{
+    --bg:#14120C; --panel:#191612; --line:#2E2A22;
+    --gold:#F5B94E; --gold-hi:#FFD98A; --gold-deep:#B98429;
+    --cool:#7FA6BF; --text:#EDE6D6; --muted:#9A9282;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{background:var(--bg);color:var(--text);font-family:"Microsoft YaHei UI",sans-serif;padding:48px 32px;max-width:1240px;margin:0 auto}
+  h1{font-size:26px;color:var(--gold);letter-spacing:.06em;margin-bottom:8px}
+  .lede{color:var(--muted);font-size:14px;margin-bottom:40px}
+  .grid{display:grid;grid-template-columns:repeat(2,1fr);gap:24px}
+  .card{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:28px 28px 24px}
+  .card h2{font-size:17px;color:var(--gold-hi);margin-bottom:4px}
+  .card .tag{font-size:12px;color:var(--muted);margin-bottom:20px}
+  .stage{display:flex;align-items:flex-end;gap:26px;padding:18px 0 22px}
+  .cell{text-align:center}
+  .cell span{display:block;font-size:11px;color:var(--muted);margin-top:8px}
+  .note{font-size:13px;line-height:1.8;color:var(--text);border-top:1px dashed var(--line);padding-top:14px}
+  .note b{color:var(--gold)}
+  .mono{font-family:Consolas,monospace;color:var(--cool);font-size:12px}
+  @media (max-width:860px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<h1>图标方向提案</h1>
+<p class="lede">四个矢量方向 · 同一套暖金体系 · 每个都给了 96 / 48 / 24 / 16 四档缩放，重点看小尺寸还能不能认出来。选定后写进 Logo.cs，图标、标题栏、开场动画三处一起换。</p>
+
+<div class="grid">
+
+  <!-- A 现行 -->
+  <div class="card">
+    <h2>A · 晶片转换（现行）</h2>
+    <p class="tag">六边形晶片 × 双向箭头 —— 现在用的这版，放在这里做对比</p>
+    <div class="stage">
+      <div class="cell"><svg width="96" height="96" viewBox="0 0 96 96"><defs/><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><polygon points="48,17 74,32 74,64 48,79 22,64 22,32" fill="none" stroke="#F5B94E" stroke-width="5" stroke-linejoin="round"/><g stroke="#FFD98A" stroke-width="5" stroke-linecap="round" fill="none"><path d="M37 43 H59 M59 43 L53 37 M59 43 L53 49"/><path d="M59 55 H37 M37 55 L43 49 M37 55 L43 61"/></g></svg><span>96</span></div>
+      <div class="cell"><svg width="48" height="48" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><polygon points="48,17 74,32 74,64 48,79 22,64 22,32" fill="none" stroke="#F5B94E" stroke-width="6" stroke-linejoin="round"/><g stroke="#FFD98A" stroke-width="6" stroke-linecap="round" fill="none"><path d="M37 43 H59 M59 43 L53 37 M59 43 L53 49"/><path d="M59 55 H37 M37 55 L43 49 M37 55 L43 61"/></g></svg><span>48</span></div>
+      <div class="cell"><svg width="24" height="24" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><polygon points="48,17 74,32 74,64 48,79 22,64 22,32" fill="#F5B94E"/><g stroke="#12100B" stroke-width="7" stroke-linecap="round" fill="none"><path d="M37 43 H59"/><path d="M59 55 H37"/></g></svg><span>24</span></div>
+      <div class="cell"><svg width="16" height="16" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><polygon points="48,20 72,34 72,62 48,76 24,62 24,34" fill="#F5B94E"/></svg><span>16</span></div>
+    </div>
+    <p class="note"><b>读法</b>：晶片（数据）+ ⇄（转换）。<b>优点</b>：语义最直白，小尺寸降级方案成熟。<b>短板</b>：六边形+箭头是科技图标的高频组合，辨识度靠配色撑。</p>
+  </div>
+
+  <!-- B 传送门 -->
+  <div class="card">
+    <h2>B · 旧档 → 新档（传送门）</h2>
+    <p class="tag">两块存档方块沿对角线穿越，后面暗、前面亮，速度线给方向</p>
+    <div class="stage">
+      <div class="cell"><svg width="96" height="96" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><rect x="18" y="16" width="34" height="34" rx="8" fill="none" stroke="#8a6a2f" stroke-width="4"/><g stroke="#FFD98A" stroke-width="4" stroke-linecap="round"><path d="M56 34 h14 m-4 -4 4 4 -4 4" fill="none"/><path d="M50 46 h20 m-4 -4 4 4 -4 4" fill="none"/><path d="M44 58 h26 m-4 -4 4 4 -4 4" fill="none"/></g><rect x="40" y="42" width="36" height="36" rx="8" fill="#1E1A12" stroke="#F5B94E" stroke-width="4.5"/><circle cx="58" cy="60" r="6" fill="#F5B94E"/></svg><span>96</span></div>
+      <div class="cell"><svg width="48" height="48" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><rect x="18" y="16" width="34" height="34" rx="8" fill="none" stroke="#8a6a2f" stroke-width="5"/><g stroke="#FFD98A" stroke-width="5" stroke-linecap="round" fill="none"><path d="M56 34 h14 m-4 -4 4 4 -4 4"/><path d="M50 46 h20 m-4 -4 4 4 -4 4"/><path d="M44 58 h26 m-4 -4 4 4 -4 4"/></g><rect x="40" y="42" width="36" height="36" rx="8" fill="#1E1A12" stroke="#F5B94E" stroke-width="5.5"/><circle cx="58" cy="60" r="7" fill="#F5B94E"/></svg><span>48</span></div>
+      <div class="cell"><svg width="24" height="24" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><rect x="18" y="16" width="34" height="34" rx="8" fill="none" stroke="#8a6a2f" stroke-width="6"/><rect x="40" y="42" width="36" height="36" rx="8" fill="#1E1A12" stroke="#F5B94E" stroke-width="6"/><g stroke="#FFD98A" stroke-width="6" stroke-linecap="round" fill="none"><path d="M52 44 h18 m-4 -4 4 4 -4 4"/></g></svg><span>24</span></div>
+      <div class="cell"><svg width="16" height="16" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><rect x="16" y="14" width="36" height="36" rx="8" fill="none" stroke="#8a6a2f" stroke-width="8"/><rect x="40" y="42" width="36" height="36" rx="8" fill="#1E1A12" stroke="#F5B94E" stroke-width="8"/></svg><span>16</span></div>
+    </div>
+    <p class="note"><b>读法</b>：暗方块是旧档，金方块是新主角档，箭头是转换流。<b>优点</b>：叙事最准——"旧档只读、生成新档"就是这个程序干的事；方块造型在小尺寸依然分明。<b>短板</b>：构图元素多一点，16px 靠两块方块区分。</p>
+  </div>
+
+  <!-- C 星轨罗盘 -->
+  <div class="card">
+    <h2>C · 星轨罗盘（HUD 感最强）</h2>
+    <p class="tag">刻度环 + 像素星 + 一颗轨道卫星点 —— 和开场动画的 HUD 环同源</p>
+    <div class="stage">
+      <div class="cell"><svg width="96" height="96" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><circle cx="48" cy="48" r="33" fill="none" stroke="#B98429" stroke-width="3"/><g stroke="#F5B94E" stroke-width="3" stroke-linecap="round"><path d="M48 9 v8"/><path d="M48 79 v8"/><path d="M9 48 h8"/><path d="M79 48 h8"/><path d="M21 21 l5 5"/><path d="M70 70 l5 5"/><path d="M75 21 l-5 5"/><path d="M26 70 l-5 5"/></g><g fill="#FFD98A"><rect x="44" y="30" width="8" height="8"/><rect x="36" y="38" width="8" height="8"/><rect x="52" y="38" width="8" height="8"/><rect x="28" y="46" width="8" height="8"/><rect x="44" y="46" width="8" height="8"/><rect x="60" y="46" width="8" height="8"/><rect x="36" y="54" width="8" height="8"/><rect x="52" y="54" width="8" height="8"/><rect x="44" y="62" width="8" height="8"/></g><circle cx="73" cy="27" r="5" fill="#7FA6BF"/></svg><span>96</span></div>
+      <div class="cell"><svg width="48" height="48" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><circle cx="48" cy="48" r="33" fill="none" stroke="#B98429" stroke-width="4"/><g stroke="#F5B94E" stroke-width="4" stroke-linecap="round"><path d="M48 9 v8"/><path d="M48 79 v8"/><path d="M9 48 h8"/><path d="M79 48 h8"/></g><g fill="#FFD98A"><rect x="44" y="30" width="8" height="8"/><rect x="36" y="38" width="8" height="8"/><rect x="52" y="38" width="8" height="8"/><rect x="28" y="46" width="8" height="8"/><rect x="44" y="46" width="8" height="8"/><rect x="60" y="46" width="8" height="8"/><rect x="36" y="54" width="8" height="8"/><rect x="52" y="54" width="8" height="8"/><rect x="44" y="62" width="8" height="8"/></g><circle cx="73" cy="27" r="6" fill="#7FA6BF"/></svg><span>48</span></div>
+      <div class="cell"><svg width="24" height="24" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><circle cx="48" cy="48" r="34" fill="none" stroke="#F5B94E" stroke-width="6"/><g fill="#FFD98A"><rect x="44" y="30" width="8" height="8"/><rect x="36" y="38" width="8" height="8"/><rect x="52" y="38" width="8" height="8"/><rect x="28" y="46" width="40" height="8"/><rect x="36" y="54" width="8" height="8"/><rect x="52" y="54" width="8" height="8"/><rect x="44" y="62" width="8" height="8"/></g></svg><span>24</span></div>
+      <div class="cell"><svg width="16" height="16" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><circle cx="48" cy="48" r="34" fill="none" stroke="#F5B94E" stroke-width="8"/><g fill="#FFD98A"><rect x="44" y="30" width="8" height="8"/><rect x="36" y="38" width="8" height="8"/><rect x="52" y="38" width="8" height="8"/><rect x="28" y="46" width="40" height="8"/><rect x="36" y="54" width="8" height="8"/><rect x="52" y="54" width="8" height="8"/><rect x="44" y="62" width="8" height="8"/></g></svg><span>16</span></div>
+    </div>
+    <p class="note"><b>读法</b>：像素星（星露谷的"星"）放进仪表环（科技），蓝点是唯一冷色，像一颗在轨卫星。<b>优点</b>：游戏感 × 科技感结合得最自然，和开场动画的刻度环直接呼应。<b>短板</b>：语义偏"氛围"，不说"转换"。</p>
+  </div>
+
+  <!-- D 数据晶体 -->
+  <div class="card">
+    <h2>D · 数据晶体</h2>
+    <p class="tag">等距立方体：顶面实金、两侧线框，底面拖出一条电路走线</p>
+    <div class="stage">
+      <div class="cell"><svg width="96" height="96" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><polygon points="48,16 74,31 48,46 22,31" fill="#F5B94E"/><polygon points="22,31 48,46 48,78 22,63" fill="#1E1A12" stroke="#B98429" stroke-width="2.5"/><polygon points="74,31 48,46 48,78 74,63" fill="#26200f" stroke="#B98429" stroke-width="2.5"/><g stroke="#7FA6BF" stroke-width="2.5" fill="none" stroke-linecap="round"><path d="M48 78 v8 h10"/><circle cx="62" cy="86" r="3" fill="#7FA6BF" stroke="none"/></g></svg><span>96</span></div>
+      <div class="cell"><svg width="48" height="48" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B" stroke="#2E2A22"/><polygon points="48,16 74,31 48,46 22,31" fill="#F5B94E"/><polygon points="22,31 48,46 48,78 22,63" fill="#1E1A12" stroke="#B98429" stroke-width="3"/><polygon points="74,31 48,46 48,78 74,63" fill="#26200f" stroke="#B98429" stroke-width="3"/><path d="M48 78 v8 h10" stroke="#7FA6BF" stroke-width="3" fill="none" stroke-linecap="round"/></svg><span>48</span></div>
+      <div class="cell"><svg width="24" height="24" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><polygon points="48,16 74,31 48,46 22,31" fill="#F5B94E"/><polygon points="22,31 48,46 48,78 22,63" fill="none" stroke="#B98429" stroke-width="5"/><polygon points="74,31 48,46 48,78 74,63" fill="none" stroke="#B98429" stroke-width="5"/></svg><span>24</span></div>
+      <div class="cell"><svg width="16" height="16" viewBox="0 0 96 96"><rect x="2" y="2" width="92" height="92" rx="20" fill="#12100B"/><polygon points="48,18 72,32 48,46 24,32" fill="#F5B94E"/><polygon points="24,32 48,46 48,76 24,62" fill="none" stroke="#B98429" stroke-width="7"/><polygon points="72,32 48,46 48,76 72,62" fill="none" stroke="#B98429" stroke-width="7"/></svg><span>16</span></div>
+    </div>
+    <p class="note"><b>读法</b>：晶体 = 存档数据块，走线 = 底层 I/O。<b>优点</b>：体积感最强、最"硬核科技"，四个方向里最不像游戏图标的。<b>短板</b>：和星露谷的关联最弱；蓝色走线是唯一冷色，需要克制使用。</p>
+  </div>
+
+</div>
+</body>
+</html>

@@ -1,0 +1,40 @@
+# 构建产物与本地产物
+_build/
+发布/
+_testenv/
+*.bak-*
+*.exe
+*.exe.config
+!WebView2Loader.dll
+
+# 运行时生成（个人数据 / 缓存 / 日志）
+settings.txt
+last_convert.txt
+mod_desc_zh.txt
+translate.log
+smapi.log
+crash.log
+_splash*.txt
+*.log
+
+# 临时目录
+_icon/*.png
+_icon/*.exe
+_probe*/
+_gputest/
+_star/
+.vs/
+obj/
+bin/
+
+# WebView2 浏览器数据（运行时生成，含登录态缓存）
+星露谷存档转换器.exe.WebView2/
+
+# 历史源码备份 / 用户存档输出
+_backup_*/
+转换输出/
+*.zip
+
+# 设计参考材料
+设计参考/
+*.bak
