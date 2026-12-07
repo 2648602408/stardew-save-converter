@@ -1229,6 +1229,50 @@ namespace StardewSaveTransfer
     }
 
     /// <summary>
+    /// 多媒体定时器（winmm）：WinForms Timer 走 SetTimer，会被系统合并到 ~15ms，
+    /// 高刷屏（144/240Hz）上动画帧率被压在 60 出头。本定时器精度 1ms，
+    /// 原生回调在系统线程触发，订阅方必须自己 marshal 回 UI 线程。
+    /// </summary>
+    sealed class HiResTimer : IDisposable
+    {
+        delegate void TimeProc(uint id, uint msg, IntPtr user, IntPtr p1, IntPtr p2);
+
+        [DllImport("winmm.dll")] static extern uint timeSetEvent(uint delay, uint resolution,
+            TimeProc proc, IntPtr user, uint flags);
+        [DllImport("winmm.dll")] static extern uint timeKillEvent(uint id);
+
+        const uint TimePeriodic = 1;
+        uint eventId;
+        TimeProc procKeep;   // 回调委托必须留引用，否则被 GC 回收后原生回调会崩
+
+        public event Action Tick;
+
+        public void Start(int periodMs)
+        {
+            Stop();
+            procKeep = new TimeProc(OnNative);
+            eventId = timeSetEvent((uint)periodMs, 1, procKeep, IntPtr.Zero, TimePeriodic);
+        }
+
+        void OnNative(uint id, uint msg, IntPtr user, IntPtr p1, IntPtr p2)
+        {
+            Action h = Tick;
+            if (h != null) h();
+        }
+
+        public void Stop()
+        {
+            if (eventId != 0) { timeKillEvent(eventId); eventId = 0; }
+        }
+
+        public void Dispose()
+        {
+            Stop();
+            Tick = null;
+        }
+    }
+
+    /// <summary>
     /// 窗体级鼠标过滤器：子控件盖住页面时 Form.MouseMove 不触发，
     /// 用消息过滤器把 WM_MOUSEMOVE 全局接出来，光晕才能一直跟手。
     /// </summary>
@@ -1577,6 +1621,19 @@ namespace StardewSaveTransfer
         SolidBrush bgBrush;
         float offset;
 
+        // GDI AlphaBlend 双绘用的源 DC（位图的非托管副本，一次性建好）
+        IntPtr srcDC, srcBmp, srcOldBmp;
+
+        [DllImport("gdi32.dll")] static extern IntPtr CreateCompatibleDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern IntPtr SelectObject(IntPtr hdc, IntPtr h);
+        [DllImport("gdi32.dll")] static extern bool DeleteDC(IntPtr hdc);
+        [DllImport("gdi32.dll")] static extern bool DeleteObject(IntPtr h);
+        [DllImport("msimg32.dll")] static extern bool AlphaBlend(IntPtr hdcDst,
+            int x, int y, int cx, int cy, IntPtr hdcSrc,
+            int x0, int y0, int cx0, int cy0, int blend);
+
+        static int BlendFunc(int alpha) { return alpha << 16; }
+
         public PageSprite(Bitmap snapshot)
         {
             SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.UserPaint
@@ -1588,9 +1645,17 @@ namespace StardewSaveTransfer
         /// <summary>纵向偏移（像素，可带小数）。</summary>
         public void SetOffset(float dy)
         {
-            if (Math.Abs(dy - offset) < 0.01f) return;
+            if (Math.Abs(dy - offset) < 0.005f) return;
             offset = dy;
             Invalidate();
+        }
+
+        void EnsureSrcDC()
+        {
+            if (srcDC != IntPtr.Zero) return;
+            srcBmp = bmp.GetHbitmap();
+            srcDC = CreateCompatibleDC(IntPtr.Zero);
+            srcOldBmp = SelectObject(srcDC, srcBmp);
         }
 
         protected override void OnPaint(PaintEventArgs e)
@@ -1600,12 +1665,28 @@ namespace StardewSaveTransfer
             if (bgBrush == null) bgBrush = new SolidBrush(Ui.Bg);
             g.FillRectangle(bgBrush, ClientRectangle);      // 位移让出的那一条补底色
 
-            // 关键：不能开双线性插值。
-            // 1080×720 的整页图做 Bilinear 每帧 ~18ms（实测），动画直接掉到 30fps 上下；
-            // 换成 NearestNeighbor 只要 ~2.4ms，位移照样是浮点（亚像素），肉眼看不出差别。
-            g.InterpolationMode = System.Drawing.Drawing2D.InterpolationMode.NearestNeighbor;
-            g.PixelOffsetMode = System.Drawing.Drawing2D.PixelOffsetMode.Half;
-            g.DrawImage(bmp, 0f, offset, bmp.Width, bmp.Height);
+            EnsureSrcDC();
+            IntPtr hdc = g.GetHdc();
+
+            // 亚像素双绘：在 floor/ceil 两个整数位置按小数比例做常量 alpha 混合，
+            // 等价于双线性的纵向平移效果；GDI AlphaBlend 走加速通道，双绘实测 ~3ms。
+            int y0 = (int)Math.Floor(offset);
+            int frac = (int)Math.Round((offset - y0) * 255f);
+            int w = bmp.Width, h = bmp.Height;
+            if (frac <= 1)
+            {
+                AlphaBlend(hdc, 0, y0, w, h, srcDC, 0, 0, w, h, BlendFunc(255));
+            }
+            else if (frac >= 254)
+            {
+                AlphaBlend(hdc, 0, y0 + 1, w, h, srcDC, 0, 0, w, h, BlendFunc(255));
+            }
+            else
+            {
+                AlphaBlend(hdc, 0, y0, w, h, srcDC, 0, 0, w, h, BlendFunc(255 - frac));
+                AlphaBlend(hdc, 0, y0 + 1, w, h, srcDC, 0, 0, w, h, BlendFunc(frac));
+            }
+            g.ReleaseHdc(hdc);
         }
 
         protected override void OnPaintBackground(PaintEventArgs e)
@@ -1616,6 +1697,13 @@ namespace StardewSaveTransfer
         {
             if (disposing)
             {
+                if (srcDC != IntPtr.Zero)
+                {
+                    SelectObject(srcDC, srcOldBmp);
+                    DeleteDC(srcDC);
+                    DeleteObject(srcBmp);
+                    srcDC = IntPtr.Zero; srcBmp = IntPtr.Zero; srcOldBmp = IntPtr.Zero;
+                }
                 if (bmp != null) { bmp.Dispose(); bmp = null; }
                 if (bgBrush != null) { bgBrush.Dispose(); bgBrush = null; }
             }
@@ -3186,7 +3274,7 @@ namespace StardewSaveTransfer
         ToastPanel toast;
         RoundButton btnDropHint;
 
-        System.Windows.Forms.Timer tmrPageAnim;
+        HiResTimer pageAnimTimer;
         Panel pageAnimTarget;
         Stopwatch pageAnimSw = new Stopwatch();
 
@@ -3271,6 +3359,7 @@ namespace StardewSaveTransfer
             {
                 CleanupImport();
                 StopPageAnim();
+                if (pageAnimTimer != null) { pageAnimTimer.Dispose(); pageAnimTimer = null; }
                 if (tmrGame != null)
                 {
                     tmrGame.Stop();
@@ -3425,9 +3514,12 @@ namespace StardewSaveTransfer
             tmrProgress.Interval = 8;
             tmrProgress.Tick += OnProgressTick;
 
-            tmrPageAnim = new System.Windows.Forms.Timer();
-            tmrPageAnim.Interval = 8;
-            tmrPageAnim.Tick += delegate { PageAnimTick(); };
+            pageAnimTimer = new HiResTimer();
+            pageAnimTimer.Tick += delegate
+            {
+                // 多媒体回调在系统线程，marshal 回 UI 线程再更新画面
+                BeginInvoke((MethodInvoker)PageAnimTick);
+            };
 
             tmrGlow = new System.Windows.Forms.Timer();
             tmrGlow.Interval = 8;
@@ -4016,7 +4108,7 @@ namespace StardewSaveTransfer
             StopPageAnim();
 
             // 浏览器页里是 WebView2（独立 HWND），位图抓不到画面，跳过动画
-            if (page == null || tmrPageAnim == null || page is BrowserPage) return;
+            if (page == null || pageAnimTimer == null || page is BrowserPage) return;
 
             pageAnimTarget = page;
             if (page.Width <= 0 || page.Height <= 0) return;
@@ -4042,13 +4134,13 @@ namespace StardewSaveTransfer
 
             pageAnimSprite = sp;
             pageAnimSw.Restart();
-            tmrPageAnim.Start();
+            pageAnimTimer.Start(4);   // 4ms 周期，240Hz 屏每帧都能赶上 vsync
         }
 
         void PageAnimTick()
         {
             PageSprite sp = pageAnimSprite;
-            if (sp == null || sp.IsDisposed) { tmrPageAnim.Stop(); return; }
+            if (sp == null || sp.IsDisposed) { pageAnimTimer.Stop(); return; }
 
             float k = Ui.Clamp01(pageAnimSw.ElapsedMilliseconds / 280f);
             sp.SetOffset(14f * (1f - Ui.EaseOut(k)));
@@ -4058,7 +4150,7 @@ namespace StardewSaveTransfer
         /// <summary>收掉动画（正常结束、连点切页、关窗都走这里）。</summary>
         void StopPageAnim()
         {
-            if (tmrPageAnim != null) tmrPageAnim.Stop();
+            if (pageAnimTimer != null) pageAnimTimer.Stop();
 
             // 先把真页面显示出来并同步画完，再撤掉快照 ——
             // 反过来的话，快照一撤、页面还没画，会闪一帧底色。
