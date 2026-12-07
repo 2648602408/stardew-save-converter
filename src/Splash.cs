@@ -37,6 +37,12 @@ namespace StardewSaveTransfer
 
         Font fTitle, fSub, fStatus, fSmall;
 
+        // 逐帧复用的 GDI 对象：原来每帧新建几十支笔/刷子，GC 偶尔顶一下就是一帧顿
+        Pen[] streakPens;
+        Pen dashPen1, dashPen2;
+        Pen hudTr, hudTk, hudP1, hudP2, hudHalo, hudProg;
+        SolidBrush barOff, barOn, barGlow;
+
         public SplashForm()
         {
             FormBorderStyle = FormBorderStyle.None;
@@ -67,7 +73,7 @@ namespace StardewSaveTransfer
         {
             base.OnShown(e);
             sw.Restart();
-            tmr.Interval = 15;
+            tmr.Interval = 8;
             tmr.Tick += Tick;
             tmr.Start();
         }
@@ -273,12 +279,23 @@ namespace StardewSaveTransfer
                 new float[] { 550f, 980f, -0.05f, 0.68f, 1f, 1f },
             };
             float trail = 240 * s;                       // 拖尾长度
+            if (streakPens == null)                      // 8 段拖尾笔复用，不再每帧 new 24 支
+            {
+                streakPens = new Pen[8];
+                for (int i = 0; i < 8; i++)
+                {
+                    streakPens[i] = new Pen(Color.Black);
+                    streakPens[i].StartCap = LineCap.Round;
+                    streakPens[i].EndCap = LineCap.Round;
+                }
+            }
             foreach (float[] c in cfg)
             {
                 float t0 = c[0], t1 = c[1], slope = c[2], phase = c[3], rtl = c[4], red = c[5];
-                float k = (t - t0) / (t1 - t0);
-                if (k <= 0f || k >= 1f) continue;
-                k = Ui.EaseInOut(Ui.Clamp01(k));
+                float raw = (t - t0) / (t1 - t0);
+                if (raw <= 0f || raw > 1f) continue;
+                float exitF = raw >= 0.88f ? (1f - raw) / 0.12f : 1f;   // 出场最后 12% 淡出，不硬切
+                float k = Ui.EaseInOut(Ui.Clamp01(raw));
 
                 float span = W + trail * 2;
                 float headX = rtl == 1f ? span - span * k - trail : span * k - trail;
@@ -295,17 +312,15 @@ namespace StardewSaveTransfer
                     float x1 = headX - trail * f1 * dx;
                     float y0 = H * phase + slope * (x0 - W / 2f);
                     float y1 = H * phase + slope * (x1 - W / 2f);
-                    int a = (int)(150 * (1f - f0));
-                    using (Pen p = new Pen(Color.FromArgb(a, col), (2.4f - 1.8f * f0) * s))
-                    {
-                        p.StartCap = LineCap.Round;
-                        p.EndCap = LineCap.Round;
-                        g.DrawLine(p, x0, y0, x1, y1);
-                    }
+                    int a = (int)(150 * (1f - f0) * exitF);
+                    Pen p = streakPens[i];
+                    p.Color = Color.FromArgb(a, col);
+                    p.Width = (2.4f - 1.8f * f0) * s;
+                    g.DrawLine(p, x0, y0, x1, y1);
                 }
                 // 头部亮点 + 光晕
-                DrawCoreGlow(g, headX, headY, 26 * s, 110, col);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(230, 255, 244, 224)))
+                DrawCoreGlow(g, headX, headY, 26 * s, (int)(110 * exitF), col);
+                using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(230 * exitF), 255, 244, 224)))
                     g.FillEllipse(b, headX - 2.4f * s, headY - 2.4f * s, 4.8f * s, 4.8f * s);
             }
         }
@@ -313,11 +328,13 @@ namespace StardewSaveTransfer
         /// <summary>种子：黑场阶段中央一粒呼吸的金色光点，是标识即将被画出来的"预兆"。</summary>
         void DrawSeed(Graphics g, float cx, float cy, int t)
         {
-            if (t > 520f) return;
-            float k = t / 520f;
+            // 520 前点亮，520~600 柔和淡出，不再到点瞬间消失
+            if (t > 600f) return;
+            float k = Math.Min(1f, t / 520f);
+            float outF = t > 520f ? Ui.Clamp01((600f - t) / 80f) : 1f;
             float breath = 0.6f + 0.4f * (float)Math.Sin(t / 90.0);
-            DrawCoreGlow(g, cx, cy, (10 + 14 * k) * s, (int)(70 * breath), Ui.Primary);
-            using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(220 * breath), 255, 240, 210)))
+            DrawCoreGlow(g, cx, cy, (10 + 14 * k) * s, (int)(70 * breath * outF), Ui.Primary);
+            using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(220 * breath * outF), 255, 240, 210)))
             {
                 float d = 2.6f * s;
                 g.FillEllipse(b, cx - d, cy - d, d * 2, d * 2);
@@ -451,42 +468,60 @@ namespace StardewSaveTransfer
         {
             float r = 128 * s;
 
+            if (hudTr == null)   // 本层所有笔只建一次，之后只改颜色
+            {
+                hudTr = new Pen(Color.Black, 1.4f * s);
+                hudTr.StartCap = hudTr.EndCap = LineCap.Round;
+                hudTk = new Pen(Color.Black, 1f);
+                hudP1 = new Pen(Color.Black, 2.2f * s);
+                hudP1.StartCap = hudP1.EndCap = LineCap.Round;
+                hudP2 = new Pen(Color.Black, 1.6f * s);
+                hudP2.StartCap = hudP2.EndCap = LineCap.Round;
+                hudHalo = new Pen(Color.Black, 10f * s);
+                hudHalo.StartCap = hudHalo.EndCap = LineCap.Round;
+                hudProg = new Pen(Color.Black, 2.6f * s);
+                hudProg.StartCap = hudProg.EndCap = LineCap.Round;
+                dashPen1 = new Pen(Color.Black, 1f);
+                dashPen2 = new Pen(Color.Black, 1f);
+            }
+
             // 红色虚线环：点燃前后淡入，慢慢爬行（全场唯一常驻 ROG 红元素）
             float dashT = Ui.EaseOut(Ui.Clamp01((t - 900f) / 500f));
             if (dashT > 0f)
-                DrawDashedRing(g, cx, cy, r + 40 * s, t, dashT, 44, 4f, 7f, 0.012f, EnergyRed);
+            {
+                dashPen1.Color = Color.FromArgb((int)(44 * dashT), EnergyRed);
+                DrawDashedRing(g, dashPen1, cx, cy, r + 40 * s, t, 4f, 7f, 0.012f);
+            }
             // 内侧一条反向爬的金色细虚线，做层次
             float dash2T = Ui.EaseOut(Ui.Clamp01((t - 1150f) / 500f));
             if (dash2T > 0f)
-                DrawDashedRing(g, cx, cy, r + 20 * s, t, dash2T, 20, 3f, 9f, -0.02f, Ui.Primary);
+            {
+                dashPen2.Color = Color.FromArgb((int)(20 * dash2T), Ui.Primary);
+                DrawDashedRing(g, dashPen2, cx, cy, r + 20 * s, t, 3f, 9f, -0.02f);
+            }
 
             // 底环：从顶部 -90° 扫出一整圈（仪表上电的仪式感）
             float sweep = Ui.EaseOut(Ui.Clamp01((t - 1250f) / 560f));
             if (sweep <= 0f) return;
-            using (Pen tr = new Pen(Color.FromArgb(56, Ui.Primary), 1.4f * s))
-            {
-                tr.StartCap = tr.EndCap = LineCap.Round;
-                g.DrawArc(tr, cx - r, cy - r, r * 2, r * 2, -90, 359.9f * sweep);
-            }
+            hudTr.Color = Color.FromArgb(56, Ui.Primary);
+            g.DrawArc(hudTr, cx - r, cy - r, r * 2, r * 2, -90, 359.9f * sweep);
 
             // 刻度：底环扫到哪格，哪格才亮（扫过 40° 内渐亮）
             int ticks = 72;
-            using (Pen tk = new Pen(Color.FromArgb(74, Ui.Primary), 1f))
+            hudTk.Color = Color.FromArgb(74, Ui.Primary);
+            for (int i = 0; i < ticks; i++)
             {
-                for (int i = 0; i < ticks; i++)
-                {
-                    double a = i * (360.0 / ticks) * Math.PI / 180.0;
-                    float deg = (float)(a * 180.0 / Math.PI);
-                    float since = ((deg + 90f) % 360f);
-                    float lit = Ui.Clamp01((sweep * 360f - since) / 40f);
-                    if (lit <= 0.02f) continue;
-                    float len = (i % 6 == 0 ? 7f : 3.5f) * s * lit;
-                    float r0 = r + 16 * s;
-                    float r1 = r0 + len;
-                    g.DrawLine(tk,
-                        cx + (float)Math.Cos(a) * r0, cy + (float)Math.Sin(a) * r0,
-                        cx + (float)Math.Cos(a) * r1, cy + (float)Math.Sin(a) * r1);
-                }
+                double a = i * (360.0 / ticks) * Math.PI / 180.0;
+                float deg = (float)(a * 180.0 / Math.PI);
+                float since = ((deg + 90f) % 360f);
+                float lit = Ui.Clamp01((sweep * 360f - since) / 40f);
+                if (lit <= 0.02f) continue;
+                float len = (i % 6 == 0 ? 7f : 3.5f) * s * lit;
+                float r0 = r + 16 * s;
+                float r1 = r0 + len;
+                g.DrawLine(hudTk,
+                    cx + (float)Math.Cos(a) * r0, cy + (float)Math.Sin(a) * r0,
+                    cx + (float)Math.Cos(a) * r1, cy + (float)Math.Sin(a) * r1);
             }
 
             // 两段反向旋转的弧：底环扫完一圈后才登场
@@ -494,47 +529,34 @@ namespace StardewSaveTransfer
             if (rotT > 0f)
             {
                 float rot = t * 0.045f;
-                using (Pen p1 = new Pen(Color.FromArgb((int)(70 * rotT), Ui.Primary), 2.2f * s))
-                using (Pen p2 = new Pen(Color.FromArgb((int)(36 * rotT), Ui.Primary), 1.6f * s))
-                {
-                    p1.StartCap = p1.EndCap = LineCap.Round;
-                    p2.StartCap = p2.EndCap = LineCap.Round;
-                    g.DrawArc(p1, cx - r, cy - r, r * 2, r * 2, rot - 90, 96 * rotT);
-                    g.DrawArc(p2, cx - r, cy - r, r * 2, r * 2, -rot * 0.7f + 40, 52 * rotT);
-                }
+                hudP1.Color = Color.FromArgb((int)(70 * rotT), Ui.Primary);
+                hudP2.Color = Color.FromArgb((int)(36 * rotT), Ui.Primary);
+                g.DrawArc(hudP1, cx - r, cy - r, r * 2, r * 2, rot - 90, 96 * rotT);
+                g.DrawArc(hudP2, cx - r, cy - r, r * 2, r * 2, -rot * 0.7f + 40, 52 * rotT);
             }
 
             // 进度弧 + 弧头光点
             if (prog > 0.001f)
             {
-                using (Pen halo = new Pen(Color.FromArgb(30, Ui.Primary), 10 * s))
-                {
-                    halo.StartCap = halo.EndCap = LineCap.Round;
-                    g.DrawArc(halo, cx - r, cy - r, r * 2, r * 2, -90, 360 * prog);
-                }
-                using (Pen p = new Pen(Ui.Primary, 2.6f * s))
-                {
-                    p.StartCap = p.EndCap = LineCap.Round;
-                    g.DrawArc(p, cx - r, cy - r, r * 2, r * 2, -90, 360 * prog);
+                hudHalo.Color = Color.FromArgb(30, Ui.Primary);
+                g.DrawArc(hudHalo, cx - r, cy - r, r * 2, r * 2, -90, 360 * prog);
+                hudProg.Color = Ui.Primary;
+                g.DrawArc(hudProg, cx - r, cy - r, r * 2, r * 2, -90, 360 * prog);
 
-                    double end = (-90 + 360.0 * prog) * Math.PI / 180.0;
-                    float px = cx + (float)Math.Cos(end) * r;
-                    float py = cy + (float)Math.Sin(end) * r;
-                    using (SolidBrush dot = new SolidBrush(Color.FromArgb(230, 255, 246, 226)))
-                        g.FillEllipse(dot, px - 3f * s, py - 3f * s, 6f * s, 6f * s);
-                }
+                double end = (-90 + 360.0 * prog) * Math.PI / 180.0;
+                float px = cx + (float)Math.Cos(end) * r;
+                float py = cy + (float)Math.Sin(end) * r;
+                using (SolidBrush dot = new SolidBrush(Color.FromArgb(230, 255, 246, 226)))
+                    g.FillEllipse(dot, px - 3f * s, py - 3f * s, 6f * s, 6f * s);
             }
         }
 
-        static void DrawDashedRing(Graphics g, float cx, float cy, float r, int t, float inT,
-            int alpha, float dash, float gap, float crawl, Color color)
+        static void DrawDashedRing(Graphics g, Pen p, float cx, float cy, float r, int t,
+            float dash, float gap, float crawl)
         {
-            using (Pen p = new Pen(Color.FromArgb((int)(alpha * inT), color), 1f))
-            {
-                p.DashPattern = new float[] { dash, gap };
-                p.DashOffset = (float)((t * crawl) % (dash + gap));
-                g.DrawEllipse(p, cx - r, cy - r, r * 2, r * 2);
-            }
+            p.DashPattern = new float[] { dash, gap };
+            p.DashOffset = (float)((t * crawl) % (dash + gap));
+            g.DrawEllipse(p, cx - r, cy - r, r * 2, r * 2);
         }
 
         void DrawTraces(Graphics g, float cx, float cy, float boxSize, int t, float ringR)
@@ -636,30 +658,35 @@ namespace StardewSaveTransfer
 
         void DrawBar(Graphics g, float x, float y, float w, float prog, float alpha)
         {
+            if (barOff == null)   // 32 段每帧只改颜色，不再 new 32 个刷子
+            {
+                barOff = new SolidBrush(Color.Black);
+                barOn = new SolidBrush(Color.Black);
+                barGlow = new SolidBrush(Color.Black);
+            }
             int segs = 32;
             float gap = 4 * s;
-            float sw = (w - gap * (segs - 1)) / segs;
+            float segW = (w - gap * (segs - 1)) / segs;
             float h = 4 * s;
             int lit = (int)Math.Floor(prog * segs);
 
             for (int i = 0; i < segs; i++)
             {
-                float sx = x + i * (sw + gap);
-                bool on = i < lit;
-                float k = on ? 1f : (i == lit ? (prog * segs - lit) : 0f);
+                float sx = x + i * (segW + gap);
+                float k = i < lit ? 1f : (i == lit ? (prog * segs - lit) : 0f);
                 if (k <= 0.02f)
                 {
-                    using (SolidBrush b = new SolidBrush(Color.FromArgb((int)(26 * alpha), Ui.Primary)))
-                        g.FillRectangle(b, sx, y, sw, h);
+                    barOff.Color = Color.FromArgb((int)(26 * alpha), Ui.Primary);
+                    g.FillRectangle(barOff, sx, y, segW, h);
                     continue;
                 }
-                int a = (int)((150 + 105 * k) * alpha);
-                using (SolidBrush b = new SolidBrush(Color.FromArgb(Math.Min(255, a), Ui.Primary)))
-                    g.FillRectangle(b, sx, y, sw, h);
+                int a = (int)Math.Min(255, (150 + 105 * k) * alpha);
+                barOn.Color = Color.FromArgb(a, Ui.Primary);
+                g.FillRectangle(barOn, sx, y, segW, h);
                 if (i >= lit - 1)
                 {
-                    using (SolidBrush glow = new SolidBrush(Color.FromArgb((int)(40 * alpha), Ui.Primary)))
-                        g.FillRectangle(glow, sx - gap, y - 3 * s, sw + gap * 2, h + 6 * s);
+                    barGlow.Color = Color.FromArgb((int)(40 * alpha), Ui.Primary);
+                    g.FillRectangle(barGlow, sx - gap, y - 3 * s, segW + gap * 2, h + 6 * s);
                 }
             }
         }
@@ -693,6 +720,11 @@ namespace StardewSaveTransfer
                 if (fStatus != null) fStatus.Dispose();
                 if (fSmall != null) fSmall.Dispose();
                 if (bgBase != null) { bgBase.Dispose(); bgBase = null; }
+                if (streakPens != null) { foreach (Pen p in streakPens) p.Dispose(); streakPens = null; }
+                Pen[] pens = { dashPen1, dashPen2, hudTr, hudTk, hudP1, hudP2, hudHalo, hudProg };
+                foreach (Pen p in pens) if (p != null) p.Dispose();
+                SolidBrush[] brushes = { barOff, barOn, barGlow };
+                foreach (SolidBrush b in brushes) if (b != null) b.Dispose();
             }
             base.Dispose(disposing);
         }

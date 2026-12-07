@@ -1027,12 +1027,12 @@ namespace StardewSaveTransfer
             {
                 if (f == null || f.IsDisposed) return;
                 Timer t = new Timer();
-                t.Interval = 16;
+                t.Interval = 8;
                 int ms = 0;
                 t.Tick += delegate
                 {
                     if (f.IsDisposed) { t.Stop(); t.Dispose(); return; }
-                    ms += 16;
+                    ms += 8;
                     double v = Math.Min(1.0, ms / 120.0);
                     try { f.Opacity = v; } catch { v = 1.0; }
                     if (v >= 1.0) { t.Stop(); t.Dispose(); }
@@ -3422,7 +3422,7 @@ namespace StardewSaveTransfer
             BuildDone();
 
             tmrProgress = new System.Windows.Forms.Timer();
-            tmrProgress.Interval = 16;
+            tmrProgress.Interval = 8;
             tmrProgress.Tick += OnProgressTick;
 
             tmrPageAnim = new System.Windows.Forms.Timer();
@@ -4558,7 +4558,7 @@ namespace StardewSaveTransfer
 
         void OnProgressTick(object sender, EventArgs e)
         {
-            progPct += 2;
+            progPct += 1;
             if (progPct > 100) progPct = 100;
             ring.Value = progPct;
 
@@ -4815,6 +4815,7 @@ namespace StardewSaveTransfer
     {
         float t;
         System.Windows.Forms.Timer tmr;
+        readonly Stopwatch artSw = new Stopwatch();
 
         // 星星的相对位置只算一次。原来每帧 new Random 再抽 46 组，纯属浪费。
         static float[] starPX, starPY;
@@ -4897,8 +4898,15 @@ namespace StardewSaveTransfer
             BackColor = Color.Transparent;
             Font = Ui.Small;
             tmr = new System.Windows.Forms.Timer();
-            tmr.Interval = 33;
-            tmr.Tick += delegate { t += 0.045f; Invalidate(); };
+            tmr.Interval = 8;
+            tmr.Tick += delegate
+            {
+                // 按真实时间推进（原每帧 +0.045 是帧率相关的，掉帧动画就变慢）
+                float dt = (float)artSw.Elapsed.TotalSeconds;
+                artSw.Restart();
+                t += Math.Min(0.05f, dt) * 1.364f;
+                Invalidate();
+            };
         }
 
         // 只在首页可见时才转：离开首页就停机，不再每帧重绘这幅插画
@@ -4906,7 +4914,7 @@ namespace StardewSaveTransfer
         {
             base.OnVisibleChanged(e);
             if (tmr == null) return;
-            if (Visible) { if (!tmr.Enabled) tmr.Start(); }
+            if (Visible) { if (!tmr.Enabled) { artSw.Restart(); tmr.Start(); } }
             else tmr.Stop();
         }
 
@@ -5598,6 +5606,7 @@ namespace StardewSaveTransfer
         public int Value = 0;
         float spin = 0f;
         System.Windows.Forms.Timer tmr;
+        readonly Stopwatch spinSw = new Stopwatch();
 
         static readonly string[] Stages = new string[]
         {
@@ -5612,10 +5621,13 @@ namespace StardewSaveTransfer
             SetStyle(ControlStyles.SupportsTransparentBackColor, true);
             BackColor = Color.Transparent;
             tmr = new System.Windows.Forms.Timer();
-            tmr.Interval = 33;
+            tmr.Interval = 8;
             tmr.Tick += delegate
             {
-                spin += 0.22f;
+                // 真实时间推进：原 33ms 帧 +0.22 ≈ 6.67 rad/s
+                float dt = (float)spinSw.Elapsed.TotalSeconds;
+                spinSw.Restart();
+                spin += Math.Min(0.05f, dt) * 6.667f;
                 if (spin > 6.28f) spin -= 6.28f;
                 Invalidate();
             };
@@ -5626,7 +5638,7 @@ namespace StardewSaveTransfer
         {
             base.OnVisibleChanged(e);
             if (tmr == null) return;
-            if (Visible) { if (!tmr.Enabled) tmr.Start(); }
+            if (Visible) { if (!tmr.Enabled) { spinSw.Restart(); tmr.Start(); } }
             else tmr.Stop();
         }
 
@@ -5708,6 +5720,7 @@ namespace StardewSaveTransfer
         int[] tint = new int[18];
         Random rnd = new Random();
         System.Windows.Forms.Timer tmr;
+        readonly Stopwatch physSw = new Stopwatch();
         bool celebrating;
 
         static readonly Color[] Colors = new Color[]
@@ -5722,7 +5735,7 @@ namespace StardewSaveTransfer
             SetStyle(ControlStyles.SupportsTransparentBackColor, true);
             BackColor = Color.Transparent;
             tmr = new System.Windows.Forms.Timer();
-            tmr.Interval = 30;
+            tmr.Interval = 8;
             tmr.Tick += delegate { Tick(); };
         }
 
@@ -5740,13 +5753,19 @@ namespace StardewSaveTransfer
                 size[i] = 3f + (float)rnd.NextDouble() * 4f;
                 tint[i] = i % Colors.Length;
             }
+            physSw.Restart();
             tmr.Start();
         }
 
         void Tick()
         {
+            // 真实时间步（原固定 30ms/0.03 步），掉帧时物理速度不变
+            float dt = (float)physSw.Elapsed.TotalSeconds;
+            physSw.Restart();
+            dt = Math.Min(0.05f, dt);
+
             bool alive = false;
-            Draw += 0.06f;
+            Draw += dt * 2f;
             if (Draw > 1f) Draw = 1f;
             if (Draw < 1f) alive = true;
 
@@ -5754,10 +5773,10 @@ namespace StardewSaveTransfer
             {
                 if (life[i] <= 0f) continue;
                 alive = true;
-                life[i] -= 0.03f;
-                vy[i] += 12f;
-                px[i] += vx[i] * 0.03f;
-                py[i] += vy[i] * 0.03f;
+                life[i] -= dt;
+                vy[i] += 400f * dt;
+                px[i] += vx[i] * dt;
+                py[i] += vy[i] * dt;
             }
             if (!alive)
             {
@@ -5873,7 +5892,7 @@ namespace StardewSaveTransfer
             BackColor = Color.Transparent;
             Visible = false;
             tmr = new System.Windows.Forms.Timer();
-            tmr.Interval = 15;
+            tmr.Interval = 8;
             tmr.Tick += delegate { Step(); };
         }
 

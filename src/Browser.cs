@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Diagnostics;
 using System.Drawing;
 using System.Text;
 using System.Windows.Forms;
@@ -469,7 +470,7 @@ namespace StardewSaveTransfer
         // ---------------------------------------------------- 进入动画
 
         Timer barAnimT;
-        int barAnimMs;
+        readonly Stopwatch barAnimSw = new Stopwatch();
 
         /// <summary>切进页面时工具栏按钮依次滑入;只动 WinForms 按钮,不碰 WebView2(不会闪)。</summary>
         void StartBarAnim()
@@ -477,20 +478,20 @@ namespace StardewSaveTransfer
             if (barAnimT == null)
             {
                 barAnimT = new Timer();
-                barAnimT.Interval = 16;
+                barAnimT.Interval = 8;
                 barAnimT.Tick += BarAnimTick;
             }
-            barAnimMs = 0;
             btnBack.Top = 22;
             btnHome.Top = 22;
             btnReload.Top = 22;
+            barAnimSw.Restart();
             barAnimT.Start();
         }
 
         void BarAnimTick(object sender, EventArgs e)
         {
             if (IsDisposed) { barAnimT.Stop(); return; }
-            barAnimMs += 16;
+            int barAnimMs = (int)barAnimSw.ElapsedMilliseconds;
             SlideIn(btnBack, 0, barAnimMs);
             if (btnHome.Visible) SlideIn(btnHome, 40, barAnimMs);
             SlideIn(btnReload, 80, barAnimMs);

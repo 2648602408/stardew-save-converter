@@ -64,7 +64,7 @@ namespace StardewSaveTransfer
             if (fillTmr == null)
             {
                 fillTmr = new Timer();
-                fillTmr.Interval = 15;
+                fillTmr.Interval = 8;
                 fillTmr.Tick += delegate
                 {
                     float k = Ui.Clamp01(fillSw.ElapsedMilliseconds / (float)fillMs);
