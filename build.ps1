@@ -124,6 +124,8 @@ $cscArgs = @(
     '/nologo', '/target:winexe', '/optimize+',
     "/out:$outExe",
     "/win32icon:$icon",
+    # 同时作为托管资源嵌入，运行时按目标尺寸取最近的清晰帧（new Icon(exe,w,h) 不支持 PE）
+    "/resource:$icon,app.ico",
     '/r:System.dll', '/r:System.Drawing.dll', '/r:System.Windows.Forms.dll',
     '/r:System.Xml.dll', '/r:System.IO.Compression.dll', '/r:System.IO.Compression.FileSystem.dll',
     '/r:System.Security.dll', '/r:System.Web.Extensions.dll',

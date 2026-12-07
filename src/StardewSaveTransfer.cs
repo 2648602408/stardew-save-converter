@@ -2276,6 +2276,8 @@ namespace StardewSaveTransfer
         int hotBtn = -1;
         string pageTitle = "首页";
         string tipShown = "";
+        Icon barIcon;
+        int barIconSize = -1;
 
         public TitleBar(MainForm owner)
         {
@@ -2301,6 +2303,23 @@ namespace StardewSaveTransfer
                 pageTitle = value;
                 Invalidate();
             }
+        }
+
+        /// <summary>从托管资源 app.ico 里取最接近目标尺寸的帧，不拉伸，保证清晰。</summary>
+        Icon GetBarIcon(int px)
+        {
+            if (barIcon != null && barIconSize == px) return barIcon;
+            if (barIcon != null) { barIcon.Dispose(); barIcon = null; barIconSize = -1; }
+            try
+            {
+                System.Reflection.Assembly asm = System.Reflection.Assembly.GetExecutingAssembly();
+                using (Stream ms = asm.GetManifestResourceStream("app.ico"))
+                {
+                    if (ms != null) { barIcon = new Icon(ms, px, px); barIconSize = px; }
+                }
+            }
+            catch { barIcon = null; }
+            return barIcon;
         }
 
         /// <summary>左上角三颗纯装饰圆点（参考图的样子），不参与点击。</summary>
@@ -2396,7 +2415,17 @@ namespace StardewSaveTransfer
             }
 
             int tx = (int)Math.Round(26 * s) + 2 * (int)Math.Round(22 * s) + (int)Math.Round(30 * s);
-            Rectangle tr = new Rectangle(tx, 0, Math.Max(0, BtnRect(0).X - tx - (int)(10 * s)), Height);
+
+            // 标题前的小图标：取 exe 内嵌图标最近的尺寸帧，居中不拉伸
+            int iconWant = (int)Math.Round(18 * s);
+            Icon barIc = GetBarIcon(iconWant);
+            int iw = iconWant, ih = iconWant;
+            if (barIc != null) { iw = barIc.Size.Width; ih = barIc.Size.Height; }
+            if (barIc != null)
+                g.DrawIconUnstretched(barIc, new Rectangle(tx, (Height - ih) / 2, iw, ih));
+            int textX = tx + iw + (int)Math.Round(8 * s);
+
+            Rectangle tr = new Rectangle(textX, 0, Math.Max(0, BtnRect(0).X - textX - (int)(10 * s)), Height);
             TextRenderer.DrawText(g, "星露谷存档转换器 · " + pageTitle, Ui.Caption, tr, CapText,
                 TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix
                 | TextFormatFlags.EndEllipsis);
@@ -2439,6 +2468,7 @@ namespace StardewSaveTransfer
             {
                 if (tmr != null) { tmr.Stop(); tmr.Dispose(); }
                 if (tip != null) tip.Dispose();
+                if (barIcon != null) barIcon.Dispose();
             }
             base.Dispose(disposing);
         }
