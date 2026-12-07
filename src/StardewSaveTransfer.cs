@@ -3307,7 +3307,6 @@ namespace StardewSaveTransfer
         HiResTimer pageAnimTimer;
         Panel pageAnimTarget;
         Stopwatch pageAnimSw = new Stopwatch();
-        bool animInvokePending;   // 同一时刻只挂一个回 UI 线程的回调，避免 4ms 定时器把消息队列堆满
 
         System.Windows.Forms.Timer tmrGlow;
         System.Windows.Forms.Timer tmrCursor;
@@ -3432,9 +3431,6 @@ namespace StardewSaveTransfer
             {
                 CreateParams cp = base.CreateParams;
                 cp.ClassStyle |= 0x00020000;   // CS_DROPSHADOW：去掉系统边框后仍保留一圈窗口投影
-                // WS_EX_COMPOSITED：整窗连同子控件走自底向上的离屏合成，切页时子控件显隐/重建
-                // 不会先擦成底色再亮出来，消除整窗一闪的闪烁。
-                cp.ExStyle |= 0x02000000;
                 return cp;
             }
         }
@@ -3551,15 +3547,8 @@ namespace StardewSaveTransfer
             pageAnimTimer = new HiResTimer();
             pageAnimTimer.Tick += delegate
             {
-                // 多媒体回调在系统线程，marshal 回 UI 线程再更新画面。
-                // 上一个回调还没被 UI 线程取走时不再重复投递，防止消息队列堆积造成掉帧/卡顿。
-                if (animInvokePending) return;
-                animInvokePending = true;
-                BeginInvoke((MethodInvoker)delegate
-                {
-                    animInvokePending = false;
-                    PageAnimTick();
-                });
+                // 多媒体回调在系统线程，marshal 回 UI 线程再更新画面
+                BeginInvoke((MethodInvoker)PageAnimTick);
             };
 
             tmrGlow = new System.Windows.Forms.Timer();
@@ -4171,7 +4160,6 @@ namespace StardewSaveTransfer
             sp.SetBounds(page.Left, page.Top, page.Width, page.Height);
             page.Parent.Controls.Add(sp);
             sp.BringToFront();
-            sp.Update();               // 先把快照同步画上去，再藏真页面，避免露出底色的一帧
             page.Visible = false;      // 位图完全盖住这块区域，真页面先藏起来
 
             pageAnimSprite = sp;
