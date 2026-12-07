@@ -994,6 +994,7 @@ namespace StardewSaveTransfer
 
         public static readonly Font Body = new Font("Microsoft YaHei UI", 9.5F);
         public static readonly Font Small = new Font("Microsoft YaHei UI", 8.5F);
+        public static readonly Font Caption = new Font("Microsoft YaHei UI", 10F);
         public static readonly Font Bold = new Font("Microsoft YaHei UI", 9.5F, FontStyle.Bold);
         public static readonly Font H1 = new Font("Microsoft YaHei UI", 19F, FontStyle.Bold);
         public static readonly Font H2 = new Font("Microsoft YaHei UI", 10.5F, FontStyle.Bold);
@@ -2159,6 +2160,202 @@ namespace StardewSaveTransfer
         }
     }
 
+    /// <summary>
+    /// 自绘标题栏：顶替系统标题栏。左侧三颗圆点按参考图做纯装饰，
+    /// 右上角是最小化/关闭，中间写「程序名 · 当前页」，拖动空白处移动窗口。
+    /// </summary>
+    class TitleBar : Control
+    {
+        [DllImport("user32.dll")]
+        static extern bool ReleaseCapture();
+        [DllImport("user32.dll")]
+        static extern IntPtr SendMessage(IntPtr hWnd, int msg, IntPtr wParam, IntPtr lParam);
+
+        const int WM_NCLBUTTONDOWN = 0xA1;
+        const int HTCAPTION = 2;
+
+        // 参考图取色：第一颗偏暖橄榄，后两颗偏灰橄榄，都很低调
+        static readonly Color DotClose = Color.FromArgb(122, 106, 71);
+        static readonly Color DotGray = Color.FromArgb(94, 90, 76);
+        static readonly Color BarBg = Color.FromArgb(30, 26, 20);
+        static readonly Color CapText = Color.FromArgb(154, 146, 130);
+        static readonly Color BtnIcon = Color.FromArgb(178, 166, 146);
+
+        readonly MainForm owner;
+        readonly ToolTip tip;
+        readonly Timer tmr;
+        readonly float[] btnT = new float[2];
+        int hotBtn = -1;
+        string pageTitle = "首页";
+        string tipShown = "";
+
+        public TitleBar(MainForm owner)
+        {
+            this.owner = owner;
+            SetStyle(ControlStyles.AllPaintingInWmPaint | ControlStyles.OptimizedDoubleBuffer
+                | ControlStyles.UserPaint | ControlStyles.ResizeRedraw, true);
+            SetStyle(ControlStyles.Selectable, false);   // 点标题栏不抢焦点
+            TabStop = false;
+            BackColor = BarBg;
+            tip = new ToolTip();
+            tip.InitialDelay = 500;
+            tmr = new Timer();
+            tmr.Interval = 8;
+            tmr.Tick += delegate { HoverTick(); };
+        }
+
+        public string PageTitle
+        {
+            get { return pageTitle; }
+            set
+            {
+                if (pageTitle == value) return;
+                pageTitle = value;
+                Invalidate();
+            }
+        }
+
+        /// <summary>左上角三颗纯装饰圆点（参考图的样子），不参与点击。</summary>
+        Rectangle DotRect(int i)
+        {
+            float s = Ui.ScaleFactor;
+            int dia = (int)Math.Round(11 * s);
+            int gap = (int)Math.Round(22 * s);
+            int cx = (int)Math.Round(26 * s) + i * gap;
+            int cy = Height / 2;
+            return new Rectangle(cx - dia / 2, cy - dia / 2, dia, dia);
+        }
+
+        /// <summary>右上角两个常规按钮：0=最小化，1=关闭；关闭靠最右。</summary>
+        Rectangle BtnRect(int i)
+        {
+            float s = Ui.ScaleFactor;
+            int w = (int)Math.Round(46 * s);
+            return new Rectangle(Width - (2 - i) * w, 0, w, Height);
+        }
+
+        int HitBtn(Point p)
+        {
+            for (int i = 0; i < 2; i++)
+                if (BtnRect(i).Contains(p)) return i;
+            return -1;
+        }
+
+        void HoverTick()
+        {
+            bool running = false;
+            float k = 1f - (float)Math.Exp(-8.0 / 70.0);
+            for (int i = 0; i < 2; i++)
+            {
+                float target = i == hotBtn ? 1f : 0f;
+                btnT[i] += (target - btnT[i]) * k;
+                if (Math.Abs(target - btnT[i]) < 0.01f) btnT[i] = target;
+                else running = true;
+            }
+            Invalidate();
+            if (!running) tmr.Stop();
+        }
+
+        protected override void OnMouseMove(MouseEventArgs e)
+        {
+            base.OnMouseMove(e);
+            int b = HitBtn(e.Location);
+            if (b != hotBtn)
+            {
+                hotBtn = b;
+                tmr.Start();
+                Cursor = b >= 0 ? Cursors.Hand : Cursors.Default;
+                string t = b == 0 ? "最小化" : b == 1 ? "关闭" : "";
+                if (t != tipShown) { tipShown = t; tip.SetToolTip(this, t); }
+            }
+        }
+
+        protected override void OnMouseLeave(EventArgs e)
+        {
+            base.OnMouseLeave(e);
+            if (hotBtn != -1)
+            {
+                hotBtn = -1;
+                tmr.Start();
+            }
+            Cursor = Cursors.Default;
+        }
+
+        protected override void OnMouseDown(MouseEventArgs e)
+        {
+            base.OnMouseDown(e);
+            if (e.Button != MouseButtons.Left) return;
+            int b = HitBtn(e.Location);
+            if (b == 0) { owner.WindowState = FormWindowState.Minimized; return; }
+            if (b == 1) { owner.Close(); return; }
+            // 其余区域（含左上三颗装饰点）= 拖系统标题栏，移动/贴边都跟原生一致
+            ReleaseCapture();
+            SendMessage(owner.Handle, WM_NCLBUTTONDOWN, (IntPtr)HTCAPTION, IntPtr.Zero);
+        }
+
+        protected override void OnPaint(PaintEventArgs e)
+        {
+            Graphics g = e.Graphics;
+            g.SmoothingMode = SmoothingMode.AntiAlias;
+            using (SolidBrush b = new SolidBrush(BarBg)) g.FillRectangle(b, ClientRectangle);
+
+            float s = Ui.ScaleFactor;
+            for (int i = 0; i < 3; i++)
+            {
+                Rectangle r = DotRect(i);
+                using (SolidBrush b = new SolidBrush(i == 0 ? DotClose : DotGray))
+                    g.FillEllipse(b, r);
+            }
+
+            int tx = (int)Math.Round(26 * s) + 2 * (int)Math.Round(22 * s) + (int)Math.Round(30 * s);
+            Rectangle tr = new Rectangle(tx, 0, Math.Max(0, BtnRect(0).X - tx - (int)(10 * s)), Height);
+            TextRenderer.DrawText(g, "星露谷存档转换器 · " + pageTitle, Ui.Caption, tr, CapText,
+                TextFormatFlags.Left | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix
+                | TextFormatFlags.EndEllipsis);
+
+            // 右上角：最小化、关闭（系统的两个键还在这儿，只是换成了自绘）
+            int half = (int)Math.Round(5 * s);
+            for (int i = 0; i < 2; i++)
+            {
+                Rectangle r = BtnRect(i);
+                if (btnT[i] > 0.01f)
+                {
+                    Color bgc = i == 1 ? Color.FromArgb(104, 54, 44) : Color.FromArgb(54, 47, 35);
+                    using (SolidBrush b = new SolidBrush(Ui.Mix(BarBg, bgc, btnT[i])))
+                        g.FillRectangle(b, r);
+                }
+                Color ic = Ui.Mix(BtnIcon, i == 1 ? Color.FromArgb(250, 232, 214) : Ui.Text, btnT[i]);
+                int cx = r.X + r.Width / 2;
+                int cy = r.Y + r.Height / 2;
+                using (Pen p = new Pen(ic, Math.Max(1f, 1.1f * s)))
+                {
+                    if (i == 0)
+                    {
+                        g.DrawLine(p, cx - half, cy, cx + half, cy);
+                    }
+                    else
+                    {
+                        g.DrawLine(p, cx - half, cy - half, cx + half, cy + half);
+                        g.DrawLine(p, cx - half, cy + half, cx + half, cy - half);
+                    }
+                }
+            }
+
+            using (Pen p = new Pen(Ui.Border, 1))
+                g.DrawLine(p, 0, Height - 1, Width, Height - 1);
+        }
+
+        protected override void Dispose(bool disposing)
+        {
+            if (disposing)
+            {
+                if (tmr != null) { tmr.Stop(); tmr.Dispose(); }
+                if (tip != null) tip.Dispose();
+            }
+            base.Dispose(disposing);
+        }
+    }
+
     /// <summary>三步进度轨：完成态打勾，当前步金色发光，切换时平滑过渡。</summary>
     class StepRail : Control
     {
@@ -2958,6 +3155,8 @@ namespace StardewSaveTransfer
         Panel pageDone;
 
         SidePanel side;
+        TitleBar titleBar;
+        const int BarH = 46;          // 自绘标题栏高度（设计值，随 DPI 一起缩放）
         FarmArtPanel farmArt;
         Label lblHeroTitle, lblHeroLede, lblHeroMeta, lblRecent;
         ChipLabel chip1, chip2, chip3;
@@ -3034,8 +3233,8 @@ namespace StardewSaveTransfer
         {
             Text = "星露谷存档转换器";
             try { Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
-            ClientSize = new Size(1280, 720);
-            FormBorderStyle = FormBorderStyle.FixedSingle;
+            ClientSize = new Size(1280, 720 + BarH);
+            FormBorderStyle = FormBorderStyle.None;   // 标题栏自绘，见 TitleBar
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
             Font = Ui.Body;
@@ -3107,6 +3306,16 @@ namespace StardewSaveTransfer
             Ui.ScaleFormForDpi(this);
         }
 
+        protected override CreateParams CreateParams
+        {
+            get
+            {
+                CreateParams cp = base.CreateParams;
+                cp.ClassStyle |= 0x00020000;   // CS_DROPSHADOW：去掉系统边框后仍保留一圈窗口投影
+                return cp;
+            }
+        }
+
         /// <summary>光晕层建不起来时（极少数系统组合），自动退回标题栏局部光晕。</summary>
         void StartGlowLayer()
         {
@@ -3139,7 +3348,7 @@ namespace StardewSaveTransfer
         void BuildUi()
         {
             side = new SidePanel();
-            side.SetBounds(0, 0, 200, 720);
+            side.SetBounds(0, BarH, 200, 720);
             Controls.Add(side);
 
             // 侧边栏菜单(竖排):Dock=Top 后加的占上面,所以倒序创建,显示顺序才是 首页→…→攻略→AI→设置
@@ -3157,7 +3366,7 @@ namespace StardewSaveTransfer
             navSettings.Activate += delegate { ShowPage(FlowPage.Settings); };
 
             pageHost = new PagePanel();
-            pageHost.SetBounds(200, 0, 1080, 720);
+            pageHost.SetBounds(200, BarH, 1080, 720);
             Controls.Add(pageHost);
 
             pageWelcome = NewPage();
@@ -3232,8 +3441,13 @@ namespace StardewSaveTransfer
             tmrCursor.Tick += delegate { CursorWatchTick(); };
             tmrCursor.Start();
 
+            titleBar = new TitleBar(this);
+            titleBar.SetBounds(0, 0, 1280, BarH);
+            Controls.Add(titleBar);
+            titleBar.BringToFront();
+
             toast = new ToastPanel();
-            toast.SetBounds(530, 660, 420, 40);
+            toast.SetBounds(530, 660 + BarH, 420, 40);
             Controls.Add(toast);
             toast.BringToFront();
 
@@ -3932,6 +4146,7 @@ namespace StardewSaveTransfer
             if (p == FlowPage.Ai && pageAi != null) pageAi.LoadConfig();
             if (p == FlowPage.Settings && pageSettings != null) pageSettings.RefreshPage();
             UpdateNavActive(p);
+            if (titleBar != null) titleBar.PageTitle = PageTitle(p);
 
             // 先把页面内容、状态栏、按钮都刷成最终样子，再启动动画 ——
             // 反过来的话，动画开始后主线程还要忙 40~60ms 做这些更新，
@@ -3948,6 +4163,26 @@ namespace StardewSaveTransfer
             NavItem t = new NavItem(text);
             side.Controls.Add(t);
             return t;
+        }
+
+        /// <summary>标题栏里显示的页面名（跟着当前页走）。</summary>
+        string PageTitle(FlowPage p)
+        {
+            switch (p)
+            {
+                case FlowPage.Step1: return "选择存档";
+                case FlowPage.Step2: return "选择新主角";
+                case FlowPage.Step3: return "确认转换";
+                case FlowPage.Progress: return "转换中";
+                case FlowPage.Done: return "完成";
+                case FlowPage.Mods: return "MOD 管理";
+                case FlowPage.Install: return "MOD 安装";
+                case FlowPage.Ai: return "AI";
+                case FlowPage.Wiki: return "攻略";
+                case FlowPage.Settings: return "设置";
+                case FlowPage.Browser: return "浏览器";
+            }
+            return "首页";
         }
 
         /// <summary>侧栏高亮跟随当前页：转换向导的各步都算「首页」功能；
